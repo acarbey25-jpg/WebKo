@@ -122,7 +122,7 @@
 </head>
 <body>
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
-<div id="fpsMeter">FPS: --<br>Çizim: --</div>\n<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık: hedef seç · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç</div>
+<div id="fpsMeter">FPS: --<br>Çizim: --</div>\n<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık / Z: hedef seç (tekrar Z: sıradaki) · R: hedefe koş + vur · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç</div>
 <div id="targetBox" class="panel"></div>
 <div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button><button id="playerPartyBtn" type="button" title="Party'ye davet et" style="display:none">🤝 Party'ye Davet</button></div>
 <div id="partyPanel"></div>
@@ -2347,6 +2347,10 @@ addEventListener('keydown', (e) => {
   sendInput();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (ws.readyState === 1) ws.send(JSON.stringify({t:'dash'})); }
   if (e.code === 'KeyI') toggleInv();
+  if ((e.code === 'KeyZ' || e.code === 'KeyR') && ws.readyState === 1) {
+    $('playerTargetBox').style.display = 'none'; selectedPlayerId = null;
+    ws.send(JSON.stringify({ t: e.code === 'KeyZ' ? 'targetNearest' : 'chase' }));
+  }
   if (e.code === 'KeyE' && !e.repeat) { if (ws.readyState === 1) ws.send(JSON.stringify({t:'openUpgrade'})); }
   if (e.code === 'Escape') { closePortalPanel(); if ($('upgradeOverlay').style.display === 'flex') closeUpgradeModal(); else toggleInv(false); }
   if (e.code === 'Digit1' || e.code === 'Numpad1') useSkill(1);
