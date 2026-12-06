@@ -1,0 +1,33 @@
+WEBKO GÜNCELLEME – OYUNCU İNCELEME + KANKABOT EKİPMAN
+
+Bu paket, yüklediğin güncel projeden hazırlanmıştır.
+
+Yapılanlar:
+1) Oyuncu inceleme:
+- Oyuncu modeline sol tıklayınca sunucudan profil bilgisi istenir.
+- Profil penceresinde nick, seviye, sınıf, harita, HP/MP ve coin görünür.
+- Tüm ekipman slotları ve 24 çantalık envanter salt-okunur olarak görüntülenir.
+- Sunucu yalnızca aynı haritadaki oyuncuların profilini gönderir.
+- İstemci diğer oyuncuların eşyalarını değiştiremez.
+2) KankaBot:
+- Botun çantasına düşen takılabilir eşyaları mevcut slotuyla stat puanına göre karşılaştırır.
+- Daha iyi bulduğu eşyayı otomatik kuşanır; eski ekipmanı çantasına koyar.
+- Sınıfına uygun olmayan silahları takmaz.
+
+YÜKLEME:
+- server.js -> depo ana dizinindeki server.js üzerine yaz.
+- public/index.html -> public klasöründeki index.html üzerine yaz.
+- GitHub Desktop: Commit to main, ardından Push origin.
+- Render ve Vercel GitHub'a bağlıysa ilgili servisler otomatik deploy olur.
+- Deploy tamamlanınca oyunu Ctrl+F5 ile yenile.
+
+TEST:
+- Aynı haritada iki ayrı hesapla giriş yap.
+- Diğer oyuncunun karakter modeline sol tıkla.
+- Profil penceresinde ekipman ve çanta görünmeli.
+- KankaBot'un düşürdüğü ekipmanları daha iyi ise kuşandığını sohbet/log alanında görmelisin.
+
+NOT:
+- Bu değişiklik mevcut oyun hesap verilerini sıfırlamaz; webko-data.json dosyasını bu pakete eklemedim.
+- Profil penceresi aynı haritadaki oyuncular için çalışır.
+- KankaBot'un otomatik ekipman seçimi basit stat puanlamasıdır; gerçek bir LLM/ChatGPT entegrasyonu değildir.
