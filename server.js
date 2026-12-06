@@ -18,6 +18,8 @@ const BOSS_SKILL_RANGE = 10;
 const BOSS_SKILL_INNER_RANGE = 4.2;
 const BOSS_SKILL_HALF_ANGLE = Math.PI * 0.44;
 const PLAYER_RESPAWN_MS = 3000;
+const AI_BOT_ENABLED = process.env.WEBKO_AI_BOT !== 'false';
+const AI_BOT_ID = -1;
 const DASH_DURATION_MS = 380;
 const ROLL_DURATION_MS = 620;
 const DASH_COOLDOWN_MS = 1800;
@@ -718,6 +720,77 @@ function makePlayer(ws, account, character) {
   sendInv(p); sendTo(p,{t:'ammo',arrows:p.arrows});
   return p;
 }
+// ---------- Yapay zekâ farm botu ----------
+// Bot gerçek bir oyuncu gibi players listesine eklenir; hareketi, hedef seçimi,
+// normal saldırısı, skill ve iksir kullanımı sunucu tarafında çalışır.
+function createFarmBot() {
+  const bag = Array(BAG_SIZE).fill(null);
+  const hpPotion = makePotion('hpPotion'); hpPotion.qty = 40; bag[0] = hpPotion;
+  const mpPotion = makePotion('mpPotion'); mpPotion.qty = 40; bag[1] = mpPotion;
+  const bot = {
+    id: AI_BOT_ID, ws: { readyState: 3 }, accountId: null, characterId: null,
+    isBot: true, name: '🤖 KankaBot · AI', classType: 'warrior', color: 0x38a9a0,
+    map: 'main', x: -29, z: -12, dx: 0, dz: 0, faceDx: 0, faceDz: 1,
+    dashUntil: 0, dashStart: 0, dashDx: 0, dashDz: 1, rollUntil: 0,
+    rollStart: 0, rollDx: 0, rollDz: 1, shiftNextRoll: false, dashReadyAt: 0,
+    lvl: 5, exp: 0, coins: 0, maxHp: maxHpFor(5), hp: maxHpFor(5),
+    dead: false, respawnAt: 0, targetId: null, lastAttack: 0,
+    mana: maxManaFor(5), maxMana: maxManaFor(5),
+    pots: { hp: 40, mp: 40 }, arrows: 0, cd: { 1: 0, 2: 0, 3: 0 },
+    bag, equip: Object.fromEntries(ALL_SLOTS.map(slot => [slot, null])),
+    bonus: { atk: 0, def: 0, hp: 0, mp: 0 }, nextBotDecision: 0,
+  };
+  bot.equip.weaponL = { uid: nextItemUid++, type: 'weapon', rarity: 1, plus: 0, name: 'AI Avcı Baltası', atk: 5, def: 0, hp: 0, mp: 0, price: 12 };
+  bot.equip.weaponR = { uid: nextItemUid++, type: 'weapon', rarity: 1, plus: 0, name: 'AI Avcı Baltası', atk: 5, def: 0, hp: 0, mp: 0, price: 12 };
+  recalc(bot);
+  bot.hp = bot.maxHp; bot.mana = bot.maxMana;
+  syncPotionCounts(bot);
+  return bot;
+}
+
+function updateFarmBot(bot, now) {
+  if (!bot || bot.dead || !AI_BOT_ENABLED) return;
+  const current = bot.targetId !== null ? mobs[bot.targetId] : null;
+  if (!current || !current.alive || current.map !== bot.map || now >= bot.nextBotDecision) {
+    let best = null, bestScore = Infinity;
+    for (const mob of mobs) {
+      if (!mob.alive || mob.map !== bot.map || mob.kind === 'boss') continue;
+      const d = dist(bot, mob);
+      // Bot, kendi seviyesine yakın yaratıkları tercih eder; hedef yoksa en yakına gider.
+      const levelPenalty = Math.max(0, mob.lvl - bot.lvl - 12) * 0.55;
+      const score = d + levelPenalty;
+      if (score < bestScore) { bestScore = score; best = mob; }
+    }
+    bot.targetId = best ? best.id : null;
+    bot.nextBotDecision = now + 1100;
+  }
+
+  const target = bot.targetId !== null ? mobs[bot.targetId] : null;
+  if (target && target.alive) {
+    const d = dist(bot, target);
+    if (d > ATTACK_RANGE * 0.82) {
+      bot.dx = (target.x - bot.x) / Math.max(0.001, d);
+      bot.dz = (target.z - bot.z) / Math.max(0.001, d);
+      bot.faceDx = bot.dx; bot.faceDz = bot.dz;
+    } else {
+      bot.dx = 0; bot.dz = 0;
+      bot.faceDx = (target.x - bot.x) / Math.max(0.001, d);
+      bot.faceDz = (target.z - bot.z) / Math.max(0.001, d);
+      if (bot.mana >= SKILL1_MANA && now >= bot.cd[1]) useSkill(bot, 1, now);
+    }
+  } else {
+    bot.dx = 0; bot.dz = 0;
+  }
+
+  if (bot.hp <= bot.maxHp * 0.62 && now >= bot.cd[2]) useSkill(bot, 2, now);
+  if (bot.mana < 18 && now >= bot.cd[3]) useSkill(bot, 3, now);
+}
+
+if (AI_BOT_ENABLED) {
+  players.set(AI_BOT_ID, createFarmBot());
+  console.log('AI farm bot etkin: KankaBot');
+}
+
 wss.on('connection', (ws) => {
   ws.authAccount = null; ws.playerId = null;
   sendAuth(ws, 'login');
@@ -806,10 +879,13 @@ setInterval(() => {
   // NOT: hits burada sıfırlanmaz. Skill/pot olayları tick'ler arasında (ws mesajında) eklendiği için
   // başta sıfırlamak onları istemciye gitmeden siliyordu. Yayından sonra sıfırlanır.
 
+  // Botun hedef seçimi ve taktik kararları her sunucu tick'inde güncellenir.
+  if (AI_BOT_ENABLED) updateFarmBot(players.get(AI_BOT_ID), now);
+
   // Oyuncular
   for (const p of players.values()) {
     if (p.dead) {
-      if (now >= p.respawnAt) { p.dead = false; p.hp = p.maxHp; p.map = 'main'; p.x = TOWN_X; p.z = TOWN_Z; }
+      if (now >= p.respawnAt) { p.dead = false; p.hp = p.maxHp; p.map = 'main'; p.x = p.isBot ? -29 : TOWN_X; p.z = p.isBot ? -12 : TOWN_Z; p.targetId = null; p.nextBotDecision = 0; }
       continue;
     }
     p.mana = Math.min(p.maxMana, p.mana + 1.5 * dt);
@@ -945,7 +1021,7 @@ setInterval(() => {
   const buildState = (mapId) => JSON.stringify({
     t: 'state', map: mapId,
     players: [...players.values()].filter((p) => p.map === mapId).map((p) => ({
-      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
+      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
       hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, lvl: p.lvl,
       exp: p.exp, expNeed: expNeedFor(p.lvl), coins: p.coins,
       mana: Math.floor(p.mana), maxMana: p.maxMana, pots: p.pots,
