@@ -1077,6 +1077,55 @@ function buyFromSundriest(p, id) {
   sendTo(p,{t:'shopCoins',coins:p.coins});
 }
 
+// ---------- Sohbet ----------
+// Kanallar: all (herkes), map (aynı haritadakiler), party (party üyeleri). /w Nick mesaj = özel mesaj.
+const CHAT_MAX_LEN = 120;
+const CHAT_MIN_GAP_MS = 700;                    // iki mesaj arası en az süre
+const CHAT_BURST = 5, CHAT_BURST_MS = 6000;     // 6 sn içinde en fazla 5 mesaj
+const CHAT_CHANNELS = ['all', 'map', 'party'];
+function cleanChatText(v) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_LEN);
+}
+function handleChat(p, m) {
+  let ch = CHAT_CHANNELS.includes(m.ch) ? m.ch : 'all';
+  let text = cleanChatText(m.text);
+  if (!text) return;
+  let whisperTarget = null;
+  if (text[0] === '/') {
+    const mt = text.match(/^\/(\S+)\s*(.*)$/);
+    const cmd = mt ? mt[1].toLowerCase() : '', rest = mt ? mt[2] : '';
+    if (cmd === 'p' || cmd === 'm' || cmd === 'g') { ch = cmd === 'p' ? 'party' : cmd === 'm' ? 'map' : 'all'; text = rest; }
+    else if (cmd === 'w') {
+      const wm = rest.match(/^(\S+)\s+(.+)$/);
+      if (!wm) return log(p, 'Kullanım: /w Nick mesaj', '#ff8888');
+      whisperTarget = [...players.values()].find(q => !q.isBot && normalizeCommandText(q.name) === normalizeCommandText(wm[1]));
+      if (!whisperTarget) return log(p, `'${wm[1]}' adlı oyuncu çevrimiçi değil.`, '#ff8888');
+      if (whisperTarget.id === p.id) return log(p, 'Kendine fısıldayamazsın.', '#ff8888');
+      text = wm[2];
+    } else return log(p, 'Komutlar: /w Nick mesaj · /p party · /m harita · /g genel', '#ff8888');
+    if (!text) return;
+  }
+  const now = Date.now();
+  p.chatTimes = (p.chatTimes || []).filter(t => now - t < CHAT_BURST_MS);
+  if (p.chatTimes.length && now - p.chatTimes[p.chatTimes.length - 1] < CHAT_MIN_GAP_MS) return;
+  if (p.chatTimes.length >= CHAT_BURST) return log(p, 'Çok hızlı yazıyorsun, biraz bekle.', '#ffb4a8');
+  if (whisperTarget) {
+    p.chatTimes.push(now);
+    sendTo(whisperTarget, { t: 'chat', ch: 'whisper', dir: 'from', from: p.name, to: whisperTarget.name, text });
+    return sendTo(p, { t: 'chat', ch: 'whisper', dir: 'to', from: p.name, to: whisperTarget.name, text });
+  }
+  let recipients;
+  if (ch === 'party') {
+    const party = partyOf(p);
+    if (!party) return log(p, "Party'de değilsin. Genel veya Harita kanalına yaz.", '#ff8888');
+    recipients = party.members.map(id => players.get(id));
+  } else if (ch === 'map') recipients = [...players.values()].filter(q => q.map === p.map);
+  else recipients = [...players.values()];
+  p.chatTimes.push(now);
+  const msg = { t: 'chat', ch, from: p.name, text };
+  for (const q of recipients) if (q && !q.isBot) sendTo(q, msg);
+}
+
 // ---------- Teleport kapısı ----------
 function nearPortal(p) { const M = MAPS[p.map] || MAPS.main; return Math.hypot(p.x - M.portal.x, p.z - M.portal.z) <= PORTAL_USE_RANGE; }
 function teleportPlayer(p, destId) {
@@ -1281,6 +1330,7 @@ wss.on('connection', (ws) => {
         const safeItem = (it) => it ? ({ name:it.name, type:it.type, rarity:it.rarity, plus:it.plus||0, atk:it.atk||0, def:it.def||0, hp:it.hp||0, mp:it.mp||0, qty:it.qty||1 }) : null;
         sendTo(p, { t:'inspect', player:{ id:target.id, name:target.name, classType:target.classType, lvl:target.lvl, hp:Math.round(target.hp), maxHp:target.maxHp, mana:Math.floor(target.mana), maxMana:target.maxMana, map:target.map, isBot:!!target.isBot, coins:target.coins, equip:Object.fromEntries(ALL_SLOTS.map(slot=>[slot,safeItem(target.equip[slot])])), bag:target.bag.map(safeItem), bonus:target.bonus } });
       }
+      else if (m.t === 'chat') handleChat(p, m);
       else if (m.t === 'partyInvite') partyInvite(p, Number(m.id));
       else if (m.t === 'partyAccept') partyAccept(p, Number(m.from));
       else if (m.t === 'partyDecline') partyDecline(p, Number(m.from));
