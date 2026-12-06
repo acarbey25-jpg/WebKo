@@ -595,8 +595,14 @@ function handleGMCommand(sender, command) {
 // ---------- Statik dosya sunucusu ----------
 const PUBLIC = path.join(__dirname, 'public');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'webko-data.json');
+const DATABASE_URL = process.env.DATABASE_URL || '';
 let database = { accounts: [] };
-if (fs.existsSync(DATA_FILE)) {
+let storageReady = false;
+let lastBackupAt = 0;
+
+// Dosyadan yükleme (yerel geliştirme + Postgres'e ilk taşıma için)
+function loadFromFile() {
+  if (!fs.existsSync(DATA_FILE)) return;
   try {
     database = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     if (!database || !Array.isArray(database.accounts)) database = { accounts: [] };
@@ -608,16 +614,76 @@ if (fs.existsSync(DATA_FILE)) {
     try { if (fs.existsSync(DATA_FILE + '.bak')) { database = JSON.parse(fs.readFileSync(DATA_FILE + '.bak', 'utf8')); console.error('✔ Hesaplar .bak yedeğinden yüklendi.'); } } catch (_) {}
   }
 }
-console.log(`📁 Veri dosyası: ${path.resolve(DATA_FILE)} · ${database.accounts.length} hesap yüklendi`);
-let lastBackupAt = 0;
-function saveDatabase() {
+
+// ---------- Postgres (DATABASE_URL tanımlıysa) ----------
+// Tüm oyun verisi tek bir JSONB satırında (id=1) tutulur; id=2 periyodik yedektir.
+let pgPool = null, pgSaving = false, pgDirty = false, pgTimer = null, lastPgJson = '';
+async function flushPg() {
+  if (!pgPool || !storageReady) return;
+  if (pgSaving) { pgDirty = true; return; }
+  const json = JSON.stringify(database);
+  if (json === lastPgJson) return;
+  pgSaving = true;
+  try {
+    if (Date.now() - lastBackupAt > 600000) {
+      await pgPool.query(`INSERT INTO webko_state (id, data, updated_at) SELECT 2, data, now() FROM webko_state WHERE id = 1
+        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`);
+      lastBackupAt = Date.now();
+    }
+    await pgPool.query(`INSERT INTO webko_state (id, data, updated_at) VALUES (1, $1::jsonb, now())
+      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`, [json]);
+    lastPgJson = json;
+  } catch (e) {
+    console.error('⚠ Postgres kayıt hatası:', e.message);
+    pgDirty = true;
+  } finally { pgSaving = false; }
+  if (pgDirty) { pgDirty = false; schedulePgFlush(); }
+}
+function schedulePgFlush() {
+  if (pgTimer) return;
+  pgTimer = setTimeout(() => { pgTimer = null; flushPg(); }, 5000);
+}
+function syncNextItemUid() {
+  for (const a of database.accounts || []) for (const c of a.characters || []) { const d = c.data || {}; for (const it of [...(d.bag || []), ...Object.values(d.equip || {})]) if (it && Number.isFinite(it.uid)) nextItemUid = Math.max(nextItemUid, it.uid + 1); }
+}
+async function initStorage() {
+  if (DATABASE_URL) {
+    const { Pool } = require('pg');
+    const local = /localhost|127\.0\.0\.1/.test(DATABASE_URL);
+    pgPool = new Pool({ connectionString: DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false }, max: 3 });
+    pgPool.on('error', (e) => console.error('Postgres havuz hatası:', e.message));
+    await pgPool.query(`CREATE TABLE IF NOT EXISTS webko_state (id INTEGER PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    const r = await pgPool.query('SELECT data FROM webko_state WHERE id = 1');
+    if (r.rows.length) {
+      const d = r.rows[0].data;
+      // Bozuk/beklenmedik veri varsa üzerine yazmadan dur.
+      if (!d || !Array.isArray(d.accounts)) throw new Error('Postgres verisi geçersiz, üzerine yazılmadı.');
+      database = d;
+      lastPgJson = JSON.stringify(database);
+      console.log(`🐘 Postgres: ${database.accounts.length} hesap yüklendi`);
+    } else {
+      loadFromFile();   // ilk çalıştırma: varsa eski dosyadaki hesapları taşı
+      console.log(`🐘 Postgres boş, ilk kayıt oluşturuluyor (${database.accounts.length} hesap taşındı)`);
+    }
+    syncNextItemUid();
+    storageReady = true;
+    await flushPg();
+  } else {
+    loadFromFile();
+    console.log(`📁 Veri dosyası: ${path.resolve(DATA_FILE)} · ${database.accounts.length} hesap yüklendi`);
+    syncNextItemUid();
+    storageReady = true;
+  }
+}
+function saveDatabase(immediate = false) {
+  if (!storageReady) return;
+  if (pgPool) { if (immediate) flushPg(); else schedulePgFlush(); return; }
   const tmp = DATA_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(database, null, 2));
   // En fazla 5 dakikada bir, bir önceki sağlam sürümü .bak olarak sakla.
   if (Date.now() - lastBackupAt > 300000 && fs.existsSync(DATA_FILE)) { try { fs.copyFileSync(DATA_FILE, DATA_FILE + '.bak'); lastBackupAt = Date.now(); } catch (_) {} }
   fs.renameSync(tmp, DATA_FILE);
 }
-for (const a of database.accounts || []) for (const c of a.characters || []) { const d=c.data||{}; for (const it of [...(d.bag||[]),...Object.values(d.equip||{})]) if (it && Number.isFinite(it.uid)) nextItemUid=Math.max(nextItemUid,it.uid+1); }
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) { const hash = crypto.scryptSync(password, salt, 64).toString('hex'); return { salt, hash }; }
 function verifyPassword(password, account) { const h = crypto.scryptSync(password, account.salt, 64); const old = Buffer.from(account.passwordHash, 'hex'); return old.length === h.length && crypto.timingSafeEqual(h, old); }
 function getAccount(id) { return database.accounts.find(a => a.id === id); }
@@ -1147,7 +1213,7 @@ wss.on('connection', (ws) => {
         if (database.accounts.some(a => a.username === username)) return sendAuth(ws,'error',{message:'Bu kullanıcı adı zaten alınmış.'});
         const hp = hashPassword(password);
         const account = {id:crypto.randomUUID(),username,salt:hp.salt,passwordHash:hp.hash,characters:[],createdAt:Date.now()};
-        database.accounts.push(account); saveDatabase(); ws.authAccount = account.id;
+        database.accounts.push(account); saveDatabase(true); ws.authAccount = account.id;
         return sendAuth(ws,'characters',{username,characters:[]});
       }
       if (m.t === 'login') {
@@ -1164,7 +1230,7 @@ wss.on('connection', (ws) => {
         if (!/^[a-zA-Z0-9_ğüşöçıİĞÜŞÖÇ]{3,16}$/.test(name)) return sendAuth(ws,'error',{message:'Karakter adı 3-16 karakter olmalı.'});
         if (database.accounts.some(ac=>ac.characters.some(c=>c.name.toLowerCase()===name.toLowerCase()))) return sendAuth(ws,'error',{message:'Bu karakter adı kullanılıyor.'});
         const color = classType === 'archer' ? 0x477d4a : 0x8b623f;
-        const c = {id:crypto.randomUUID(),name,classType,color,data:null,createdAt:Date.now()}; a.characters.push(c); saveDatabase();
+        const c = {id:crypto.randomUUID(),name,classType,color,data:null,createdAt:Date.now()}; a.characters.push(c); saveDatabase(true);
         return sendAuth(ws,'characters',{username:a.username,characters:a.characters.map(ch=>({id:ch.id,name:ch.name,classType:ch.classType,lvl:ch.data?.lvl || 1}))});
       }
       if (m.t === 'selectCharacter' && ws.authAccount && !ws.playerId) {
@@ -1423,21 +1489,32 @@ setInterval(() => {
   hits = [];
 }, TICK_MS);
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`WebKo çalışıyor: http://localhost:${PORT}`);
-  console.log('Arkadaşların için: http://<senin-lokal-IP>:' + PORT);
+initStorage().then(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`WebKo çalışıyor: http://localhost:${PORT}`);
+    console.log('Arkadaşların için: http://<senin-lokal-IP>:' + PORT);
+  });
+}).catch((e) => {
+  // Veri yüklenemediyse boş veriyle başlayıp mevcut kayıtların üzerine yazmamak için kapan.
+  console.error('❌ Depolama başlatılamadı, sunucu kapanıyor:', e.message);
+  process.exit(1);
 });
 
 // ---------- Güvenli kapanış ----------
 // Güncelleme / yeniden başlatma sırasında (SIGTERM, Ctrl+C) herkesin verisini diske yazıp öyle kapanır.
 let shuttingDown = false;
-function gracefulShutdown(signal) {
+async function gracefulShutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   try {
     for (const p of players.values()) persistPlayer(p, false);
-    saveDatabase();
-    console.log(`💾 ${signal}: ${players.size} oyuncu kaydedildi, ${database.accounts.length} hesap diske yazıldı. Kapanıyor.`);
+    if (pgPool) {
+      clearTimeout(pgTimer); pgTimer = null;
+      for (let i = 0; i < 50 && pgSaving; i++) await new Promise(r => setTimeout(r, 100));
+      await flushPg();
+      await pgPool.end().catch(() => {});
+    } else saveDatabase();
+    console.log(`💾 ${signal}: ${players.size} oyuncu kaydedildi, ${database.accounts.length} hesap yazıldı. Kapanıyor.`);
   } catch (e) { console.error('Kapanışta kayıt hatası:', e.message); }
   process.exit(0);
 }
