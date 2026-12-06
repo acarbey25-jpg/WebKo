@@ -91,6 +91,20 @@
   #portalClose { margin-top:6px; padding:7px 14px; border:1px solid #66717d; border-radius:6px; background:#263442; color:#fff; cursor:pointer; }
   #mapBanner { position:fixed; left:50%; top:70px; transform:translateX(-50%); z-index:44; padding:8px 24px; border-radius:10px; background:rgba(10,20,30,.72); color:#dff3ff; font:bold 20px sans-serif; letter-spacing:3px; pointer-events:none; opacity:0; transition:opacity .5s; }
 
+  #partyPanel { position:fixed; left:10px; top:64px; z-index:25; width:196px; display:none; padding:6px 8px; border:1px solid #a78949; border-radius:8px; background:rgba(12,17,23,.88); color:#fff; font-size:12px; box-shadow:0 4px 16px #0008; }
+  #partyPanel .pp-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:3px; color:#ffdc91; font-weight:bold; }
+  #partyPanel .pp-head button { padding:2px 8px; border:1px solid #b46d6d; border-radius:5px; background:#4a2424; color:#fff; font-size:11px; cursor:pointer; }
+  .pm { padding:3px 0 4px; border-top:1px solid #2c3640; }
+  .pm.off { opacity:.45; }
+  .pm .nm { display:flex; justify-content:space-between; gap:4px; line-height:1.3; }
+  .pm .nm small { color:#9fb0bf; }
+  .pm .kick { cursor:pointer; color:#ff8a8a; padding:0 3px; }
+  .pm .mini { height:5px; margin-top:2px; border-radius:2px; background:#222; overflow:hidden; }
+  .pm .mini i { display:block; height:100%; width:0; }
+  #partyInvitePopup { position:fixed; top:96px; left:50%; transform:translateX(-50%); z-index:60; display:none; min-width:250px; padding:12px 16px; border:2px solid #a78949; border-radius:10px; background:rgba(12,17,23,.97); color:#fff; text-align:center; box-shadow:0 10px 36px #000b; }
+  #partyInvitePopup button { margin:8px 4px 0; padding:6px 14px; border-radius:6px; border:1px solid #79b9d6; background:#18384a; color:#fff; cursor:pointer; }
+  #partyInvitePopup button#partyNo { border-color:#b46d6d; background:#4a2424; }
+  #playerPartyBtn { border-color:#9bd67a !important; background:#1f3a1a !important; }
   #playerTargetBox { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:32; display:none; min-width:210px; padding:9px 13px; border:1px solid #a78949; border-radius:9px; background:rgba(12,17,23,.92); color:#fff; text-align:center; box-shadow:0 8px 24px #0009; }
   #playerTargetBox .pt-sub { color:#c6cbd2; font-size:12px; margin-top:3px; }
   #playerTargetBox button { margin-left:9px; padding:4px 9px; border:1px solid #79b9d6; border-radius:6px; background:#18384a; color:#dff6ff; cursor:pointer; }
@@ -110,7 +124,9 @@
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
 <div id="fpsMeter">FPS: --<br>Çizim: --</div>\n<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık: hedef seç · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç</div>
 <div id="targetBox" class="panel"></div>
-<div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button></div>
+<div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button><button id="playerPartyBtn" type="button" title="Party'ye davet et" style="display:none">🤝 Party'ye Davet</button></div>
+<div id="partyPanel"></div>
+<div id="partyInvitePopup"><div id="partyInviteText"></div><button id="partyYes" type="button">Kabul Et</button><button id="partyNo" type="button">Reddet</button></div>
 <div id="dead" class="panel">ÖLDÜN</div>
 <div id="stats" class="panel">...</div>
 <div id="log" class="panel"></div>
@@ -1966,6 +1982,10 @@ function showPlayerTarget(player) {
   selectedPlayerId = player.id;
   $('playerTargetName').textContent = player.name;
   $('playerTargetInfo').textContent = `${player.classType === 'archer' ? 'Okçu' : 'Savaşçı'} · Lv ${player.lvl}`;
+  const inMyParty = partyState.members.some(x => x.id === player.id);
+  const iAmLeaderOrSolo = !partyState.members.length || partyState.leader === myId;
+  $('playerTargetInfo').textContent += inMyParty ? ' · 👥 Party' : (player.party ? ' · Partide' : '');
+  $('playerPartyBtn').style.display = (!player.isBot && !player.party && iAmLeaderOrSolo && partyState.members.length < 8) ? '' : 'none';
   $('playerTargetBox').style.display = 'block';
   $('targetBox').style.display = 'none';
 }
@@ -2022,6 +2042,46 @@ $('playerInspectBtn').addEventListener('click', () => {
 $('inspectClose').addEventListener('click', closeInspect);
 $('inspectOverlay').addEventListener('mousedown', e => { if (e.target === $('inspectOverlay')) closeInspect(); });
 
+// ---------- Party sistemi ----------
+let partyState = { leader: null, members: [] };
+let partyKey = '', inviteTimer = null, pendingInviteFrom = null;
+function renderParty() {
+  const box = $('partyPanel'), mem = partyState.members;
+  if (!mem.length) { box.style.display = 'none'; box.innerHTML = ''; partyKey = ''; return; }
+  box.style.display = 'block';
+  const amLeader = partyState.leader === myId;
+  const key = partyState.leader + '|' + mem.map(m => m.id).join(',') + '|' + amLeader;
+  if (key !== partyKey) {                      // yapı değiştiyse yeniden çiz, aksi halde sadece barları güncelle (tıklama kaçmasın)
+    partyKey = key;
+    box.innerHTML = `<div class="pp-head"><span>👥 Party ${mem.length}/8</span><button id="partyLeaveBtn" type="button">Ayrıl</button></div>` +
+      mem.map(m => `<div class="pm" id="pm_${m.id}"><div class="nm"><span>${m.id === partyState.leader ? '👑 ' : ''}${escapeInspectText(m.name)} <small id="pmlv_${m.id}"></small></span>${amLeader && m.id !== myId ? `<span class="kick" data-kick="${m.id}" title="Party'den at">✕</span>` : ''}</div><div class="mini"><i id="pmhp_${m.id}" style="background:#c0392b"></i></div><div class="mini"><i id="pmmp_${m.id}" style="background:#2d7be5"></i></div></div>`).join('');
+  }
+  for (const m of mem) {
+    const row = $('pm_' + m.id); if (!row) continue;
+    row.classList.toggle('off', !!m.dead || m.map !== currentMap);
+    $('pmlv_' + m.id).textContent = `Lv${m.lvl}${m.dead ? ' ☠' : (m.map !== currentMap ? ' · başka harita' : '')}`;
+    $('pmhp_' + m.id).style.width = Math.max(0, Math.min(100, m.hp / Math.max(1, m.maxHp) * 100)) + '%';
+    $('pmmp_' + m.id).style.width = Math.max(0, Math.min(100, m.mana / Math.max(1, m.maxMana) * 100)) + '%';
+  }
+}
+$('partyPanel').addEventListener('click', (e) => {
+  if (e.target.id === 'partyLeaveBtn') ws.send(JSON.stringify({ t: 'partyLeave' }));
+  else if (e.target.dataset && e.target.dataset.kick) ws.send(JSON.stringify({ t: 'partyKick', id: Number(e.target.dataset.kick) }));
+});
+$('playerPartyBtn').addEventListener('click', () => {
+  if (selectedPlayerId !== null && ws.readyState === 1) ws.send(JSON.stringify({ t: 'partyInvite', id: selectedPlayerId }));
+});
+function hideInvite() { $('partyInvitePopup').style.display = 'none'; clearTimeout(inviteTimer); pendingInviteFrom = null; }
+function showInvite(m) {
+  pendingInviteFrom = m.from;
+  $('partyInviteText').innerHTML = `<b style="color:#ffdc91">${escapeInspectText(m.name)}</b> (Lv ${Number(m.lvl) || 1}) seni party'ye çağırıyor!`;
+  $('partyInvitePopup').style.display = 'block';
+  clearTimeout(inviteTimer);
+  inviteTimer = setTimeout(hideInvite, m.ttl || 30000);
+}
+$('partyYes').addEventListener('click', () => { if (pendingInviteFrom !== null) ws.send(JSON.stringify({ t: 'partyAccept', from: pendingInviteFrom })); hideInvite(); });
+$('partyNo').addEventListener('click', () => { if (pendingInviteFrom !== null) ws.send(JSON.stringify({ t: 'partyDecline', from: pendingInviteFrom })); hideInvite(); });
+
 // ---------- Hesap / karakter ekranı ----------
 let selectedClass = 'warrior';
 function authMessage(text, error=true){ $('authMsg').textContent=text||''; $('authMsg').style.color=error?'#ffb4a8':'#a8e6b0'; }
@@ -2040,11 +2100,15 @@ ws.onmessage = (ev) => {
     else if (m.mode === 'characters') showCharacters(m);
     else if (m.mode === 'error') authMessage(m.message);
   } else if (m.t === 'welcome') {
-    myId = m.id; $('authScreen').style.display='none';
+    myId = m.id; $('authScreen').style.display='none'; partyState = { leader: null, members: [] }; renderParty(); hideInvite();
   } else if (m.t === 'inv') {
     inv = m; renderInv();
   } else if (m.t === 'inspect') {
     renderPlayerInspect(m.player);
+  } else if (m.t === 'party') {
+    partyState = { leader: m.leader, members: m.members || [] }; renderParty();
+  } else if (m.t === 'partyInvite') {
+    showInvite(m);
   } else if (m.t === 'shopOpen') {
     renderShop(m);
   } else if (m.t === 'shopCoins') {
