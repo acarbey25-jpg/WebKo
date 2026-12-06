@@ -6,12 +6,12 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: sans-serif; user-select: none; }
   .panel { position: fixed; color: #fff; font-size: 14px; text-shadow: 0 0 3px #000; }
-  #help { top: 10px; left: 10px; font-size: 12px; opacity: .85; }
+  #help { left: 10px; bottom: 140px; max-width: 380px; font-size: 12px; line-height: 1.4; opacity: .85; }
   #fpsMeter { position: fixed; top: 10px; right: 10px; z-index: 30; min-width: 118px;
     padding: 7px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 7px;
     background: rgba(8,16,10,.78); color: #b9f6c5; font:  bold 12px/1.45 monospace;
     box-shadow: 0 2px 10px rgba(0,0,0,.28); pointer-events: none; }
-  #stats { left: 10px; bottom: 150px; background: rgba(0,0,0,.5); padding: 8px 12px; border-radius: 6px; width: 210px; }
+  #stats { left: 10px; top: 10px; background: rgba(0,0,0,.5); padding: 8px 12px; border-radius: 6px; width: 210px; }
   .bar { position: relative; height: 16px; background: #222; border-radius: 3px; margin: 4px 0; overflow: hidden; }
   .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; }
   .bar .fill.hp { background: #c0392b; } .bar .fill.mp { background: #2d7be5; } .bar .fill.xp { background: #b8962e; }
@@ -91,7 +91,7 @@
   #portalClose { margin-top:6px; padding:7px 14px; border:1px solid #66717d; border-radius:6px; background:#263442; color:#fff; cursor:pointer; }
   #mapBanner { position:fixed; left:50%; top:70px; transform:translateX(-50%); z-index:44; padding:8px 24px; border-radius:10px; background:rgba(10,20,30,.72); color:#dff3ff; font:bold 20px sans-serif; letter-spacing:3px; pointer-events:none; opacity:0; transition:opacity .5s; }
 
-  #partyPanel { position:fixed; left:10px; top:64px; z-index:25; width:196px; display:none; padding:6px 8px; border:1px solid #a78949; border-radius:8px; background:rgba(12,17,23,.88); color:#fff; font-size:12px; box-shadow:0 4px 16px #0008; }
+  #partyPanel { position:fixed; right:10px; top:84px; z-index:15; width:196px; display:none; padding:6px 8px; border:1px solid #a78949; border-radius:8px; background:rgba(12,17,23,.88); color:#fff; font-size:12px; box-shadow:0 4px 16px #0008; }
   #partyPanel .pp-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:3px; color:#ffdc91; font-weight:bold; }
   #partyPanel .pp-head button { padding:2px 8px; border:1px solid #b46d6d; border-radius:5px; background:#4a2424; color:#fff; font-size:11px; cursor:pointer; }
   .pm { padding:3px 0 4px; border-top:1px solid #2c3640; }
@@ -118,11 +118,15 @@
   #inspectBagGrid { display:grid; grid-template-columns:repeat(6,46px); grid-auto-rows:46px; gap:4px; margin-top:6px; }
   #inspectStats { flex:1; font-size:12px; line-height:1.75; }
 
+  #minimapBox { position:fixed; right:10px; bottom:10px; z-index:24; width:170px; border:2px solid #a78949; border-radius:10px; background:rgba(8,14,20,.82); box-shadow:0 4px 16px #0009; overflow:hidden; pointer-events:none; }
+  #minimapTitle { font-size:11px; color:#ffdc91; text-align:center; padding:3px 0; background:rgba(0,0,0,.5); white-space:nowrap; }
+  #minimap { display:block; width:170px; height:170px; }
 </style>
 </head>
 <body>
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
-<div id="fpsMeter">FPS: --<br>Çizim: --</div>\n<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık / Z: hedef seç (tekrar Z: sıradaki) · R: hedefe koş + vur · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç</div>
+<div id="fpsMeter">FPS: --<br>Çizim: --</div>
+<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık / Z: hedef seç (tekrar Z: sıradaki) · R: hedefe koş + vur · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç · H: bu yardımı gizle · M: mini harita</div>
 <div id="targetBox" class="panel"></div>
 <div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button><button id="playerPartyBtn" type="button" title="Party'ye davet et" style="display:none">🤝 Party'ye Davet</button></div>
 <div id="partyPanel"></div>
@@ -153,6 +157,7 @@
 <div id="upgradeOverlay"><div class="upgrade-card"><h2>⚒ ANVIL ⚒</h2><div class="sub">Eşyanı seç, scroll kullan ve şansını dene.</div><label>Yükseltilecek eşya</label><select id="upgradeItem"></select><label>Upgrade Scroll</label><select id="upgradeScroll"></select><label>Koruma Tılsımı (isteğe bağlı)</label><select id="upgradeCharm"></select><div id="upgradeChance">Başarı oranı: --</div><div id="upgradeWarning">Koruma Tılsımı seçmezsen başarısızlıkta eşya tamamen yanar. Tılsım seçersen başarısızlıkta eşya korunur; tılsım tüketilir.</div><div class="upgrade-actions"><button id="upgradeClose" style="background:#303943;border-color:#66717d">Kapat</button><button id="upgradeDo">YÜKSELT</button></div></div></div>
 <div id="portalPanel"><h3>TELEPORT</h3><div class="sub">Gitmek istediğin haritaya çift tıkla</div><div id="portalList"></div><button id="portalClose">Kapat</button></div>
 <div id="mapBanner"></div>
+<div id="minimapBox"><div id="minimapTitle">Harita</div><canvas id="minimap" width="170" height="170"></canvas></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
@@ -2347,6 +2352,8 @@ addEventListener('keydown', (e) => {
   sendInput();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (ws.readyState === 1) ws.send(JSON.stringify({t:'dash'})); }
   if (e.code === 'KeyI') toggleInv();
+  if (e.code === 'KeyH') $('help').style.display = $('help').style.display === 'none' ? '' : 'none';
+  if (e.code === 'KeyM') { mmVisible = !mmVisible; $('minimapBox').style.display = mmVisible ? 'block' : 'none'; }
   if ((e.code === 'KeyZ' || e.code === 'KeyR') && ws.readyState === 1) {
     $('playerTargetBox').style.display = 'none'; selectedPlayerId = null;
     ws.send(JSON.stringify({ t: e.code === 'KeyZ' ? 'targetNearest' : 'chase' }));
@@ -2409,6 +2416,72 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   selectedPlayerId = null;
   ws.send(JSON.stringify({ t: 'target', id: hit ? hit.object.userData.mobId : null }));
 });
+
+// ---------- Mini harita ----------
+// Dünya -50..50 → 0..170 px. Yukarı = -z, sağ = +x (kamerayla aynı yön).
+const MM_SIZE = 170, MM_S = MM_SIZE / 100;
+const mmCtx = $('minimap').getContext('2d');
+const mmBg = {};
+let mmVisible = true, mmLast = 0;
+const mmX = (x) => (x + 50) * MM_S, mmY = (z) => (z + 50) * MM_S;
+function mmBuildBg(mapId) {
+  const c = document.createElement('canvas'); c.width = c.height = MM_SIZE;
+  const g = c.getContext('2d');
+  if (mapId === 'winter') {
+    g.fillStyle = '#c3d3e0'; g.fillRect(0, 0, MM_SIZE, MM_SIZE);
+    g.fillStyle = '#9fc8dc';
+    for (const [ix, iz, ir] of [[-14,12,4.2],[18,6,3.4],[-6,-34,4.8],[40,-30,3.6]]) { g.beginPath(); g.arc(mmX(ix), mmY(iz), ir * MM_S, 0, Math.PI * 2); g.fill(); }
+  } else {
+    g.fillStyle = '#315f78'; g.fillRect(0, 0, MM_SIZE, MM_SIZE);
+    const P = (x, y) => [mmX(x), (50 - y) * MM_S];   // ada şekli: dünya z = -y
+    const B = (a, b, c2, d, e, f) => g.bezierCurveTo(...P(a, b), ...P(c2, d), ...P(e, f));
+    g.beginPath(); g.moveTo(...P(-45, -26));
+    B(-49,-12,-43,5,-46,18); B(-42,34,-28,45,-12,43); B(3,48,18,43,31,39); B(45,32,48,16,44,2);
+    B(49,-14,39,-33,24,-39); B(8,-47,-11,-43,-24,-39); B(-37,-40,-44,-36,-45,-26);
+    g.closePath(); g.fillStyle = '#668e4b'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#c9bb8a'; g.stroke();
+  }
+  // güvenli bölge + teleport kapısı
+  const safe = mapId === 'winter' ? { x: 0, z: 38, r: 8 } : { x: 0, z: 38, r: 10 };
+  const portal = mapId === 'winter' ? { x: 0, z: 33.5 } : { x: 7, z: 34 };
+  g.beginPath(); g.arc(mmX(safe.x), mmY(safe.z), safe.r * MM_S, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(85,214,162,.30)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#55e0b0'; g.stroke();
+  g.beginPath(); g.arc(mmX(portal.x), mmY(portal.z), 3.2, 0, Math.PI * 2);
+  g.fillStyle = '#6fd3ff'; g.fill(); g.lineWidth = 1; g.strokeStyle = '#fff'; g.stroke();
+  return c;
+}
+function updateMinimap(now) {
+  if (!mmVisible || myId === null) return;
+  if (now - mmLast < 100) return;
+  mmLast = now;
+  const map = currentMap || 'main';
+  if (!mmBg[map]) mmBg[map] = mmBuildBg(map);
+  const g = mmCtx;
+  g.drawImage(mmBg[map], 0, 0);
+  const partyIds = new Set(partyState.members.map((m) => m.id));
+  for (const m of lastMobs) {
+    if (!m.alive) continue;
+    const boss = m.kind === 'boss';
+    g.beginPath(); g.arc(mmX(m.x), mmY(m.z), boss ? 5 : 2, 0, Math.PI * 2);
+    g.fillStyle = boss ? '#ff2a2a' : '#e5584f'; g.fill();
+    if (boss) { g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); }
+  }
+  for (const p of lastPlayers) {
+    if (p.id === myId || p.dead) continue;
+    const inParty = partyIds.has(p.id);
+    g.beginPath(); g.arc(mmX(p.x), mmY(p.z), 2.8, 0, Math.PI * 2);
+    g.fillStyle = p.isBot ? '#7ee7d8' : inParty ? '#7dff7d' : '#ffffff'; g.fill();
+    if (inParty) { g.lineWidth = 1; g.strokeStyle = '#0a3a0a'; g.stroke(); }
+  }
+  const me = ents.get('p' + myId);
+  const mp = me ? me.group.position : (myState || { x: 0, z: 0 });
+  const yaw = me ? me.model.rotation.y : 0;
+  g.save(); g.translate(mmX(mp.x), mmY(mp.z)); g.rotate(-yaw);
+  g.beginPath(); g.moveTo(0, 6); g.lineTo(-4.5, -4); g.lineTo(4.5, -4); g.closePath();
+  g.fillStyle = '#ffd84a'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#2a2000'; g.stroke();
+  g.restore();
+  g.fillStyle = '#fff'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center'; g.fillText('K', MM_SIZE / 2, 11);
+  $('minimapTitle').textContent = (map === 'winter' ? '❄ Kış Toprakları' : '🏝 Başlangıç') + ` · ${Math.round(mp.x)}, ${Math.round(mp.z)}`;
+}
 
 // ---------- Döngü ----------
 const clock = new THREE.Clock();
@@ -2478,6 +2551,7 @@ function loop() {
     }
     camera.lookAt(me.group.position);
   }
+  updateMinimap(performance.now());
   renderer.render(scene, camera);
   fpsFrames++;
   const fpsNow = performance.now();
