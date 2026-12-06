@@ -160,11 +160,12 @@
 <div id="dead" class="panel">ÖLDÜN</div>
 <div id="stats" class="panel">...</div>
 <div id="log" class="panel"></div>
-<div id="gmDock"><button id="gmToggle" type="button">⌘ GM</button><div id="gmPanel"><b>GM Konsolu</b><small>Nick = çevrimiçi herhangi bir oyuncu<br>/c Nick itemadı upgrade(+) adet<br>Örnek: /c Orc raptor 8 1<br>Okçu arbaleti: /c Orc arbalet 0 1<br>Stack eşyalar: /c Orc HP Potu 0 50<br>Gold gönder: /g Orc 50000<br>Çevrimiçi listesi: /list</small><input id="gmCommand" autocomplete="off" spellcheck="false" placeholder="/c Orc raptor 8 1"><button id="gmSend" type="button">Komutu Gönder</button></div></div>
+<div id="gmDock"><button id="gmToggle" type="button">⌘ GM</button><div id="gmPanel"><b>GM Konsolu</b><small>Nick = çevrimiçi herhangi bir oyuncu<br>/c Nick itemadı upgrade(+) adet<br>Örnek: /c Orc raptor 8 1<br>Okçu arbaleti: /c Orc arbalet 0 1<br>Rahip asası: /c Orc asa 0 1<br>Stack eşyalar: /c Orc HP Potu 0 50<br>Gold gönder: /g Orc 50000<br>Çevrimiçi listesi: /list</small><input id="gmCommand" autocomplete="off" spellcheck="false" placeholder="/c Orc raptor 8 1"><button id="gmSend" type="button">Komutu Gönder</button></div></div>
 <div id="skillbar">
   <div class="slot" id="slot1"><span class="key">1</span>⚔️<span class="sub">15 MP</span><div class="cd"></div><span class="cdText"></span></div>
   <div class="slot" id="slot2"><span class="key">2</span>❤️<span class="sub" id="cnt2">0</span><div class="cd"></div><span class="cdText"></span></div>
   <div class="slot" id="slot3"><span class="key">3</span>💧<span class="sub" id="cnt3">0</span><div class="cd"></div><span class="cdText"></span></div>
+  <div class="slot" id="slot4"><span class="key">4</span>💥<span class="sub">20 MP</span><div class="cd"></div><span class="cdText"></span></div>
 </div>
 <div id="inv">
   <div class="inv-head"><b>Envanter</b><span>💰 <span id="invCoins">0</span></span><span class="x" id="invClose">✕</span></div>
@@ -708,12 +709,26 @@ function headCenter(P, HR) {
   return hc;
 }
 
+
+let _holyTex = null;
+function getHolyTex() {
+  if (_holyTex) return _holyTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(190,240,255,0.85)'); gr.addColorStop(0.6, 'rgba(120,200,255,0.25)'); gr.addColorStop(1, 'rgba(120,200,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return (_holyTex = new THREE.CanvasTexture(c));
+}
+
 function buildHuman(color, classType = 'warrior') {
   const S = 1.25;
   const c = new THREE.Color(color); const hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, 0.55, 0.42);   // oyuncu rengi → tunik rengi
-  const tunic = c.getHex();
+  const isPriest = classType === 'priest';
+  const tunic = isPriest ? 0xf3eee0 : c.getHex();
   const skinHex = 0xe3b08a, hairHex = 0x3a2616;
-  const P = buildBody(S, { skin: skinHex, torso: tunic, pelvis: 0x3a3f4a, legs: 0x3a3f4a, boot: 0x4a3322, belt: 0x6b4a2b, sleeve: tunic, bracer: 0x6b4a2b });
+  const P = buildBody(S, isPriest
+    ? { skin: skinHex, torso: tunic, pelvis: 0xe6dfcb, legs: 0xe6dfcb, boot: 0x8a6a2f, belt: 0xc9a23c, sleeve: tunic, bracer: 0xc9a23c }
+    : { skin: skinHex, torso: tunic, pelvis: 0x3a3f4a, legs: 0x3a3f4a, boot: 0x4a3322, belt: 0x6b4a2b, sleeve: tunic, bracer: 0x6b4a2b });
   const { mm, M } = P;
   // Tunik eteği
   const skirt = cylM(0.2 * S, 0.235 * S, 0.2 * S, mm.torso); skirt.scale.z = 0.8; skirt.position.y = -0.03 * S; P.hips.add(skirt);
@@ -764,6 +779,24 @@ function buildHuman(color, classType = 'warrior') {
   raptor.add(raptorGlow);
   P.raptorGlow = raptorGlow;
   P.raptorAura = makeWeaponAura(raptor, 0xffc400, 0.48, 1.43);
+
+  if (isPriest) {
+    // Uzun beyaz cüppe + altın şerit, başın üstünde halka ve ucunda ışıklı küre olan asa.
+    const robeMat = mat(0xf3eee0), trimMat = mat(0xc9a23c);
+    const robe = cylM(0.2 * S, 0.37 * S, 0.8 * S, robeMat, 16); robe.scale.z = 0.86; robe.position.y = -0.36 * S; P.hips.add(robe);
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.37 * S, 0.018 * S, 6, 24), trimMat); trim.rotation.x = Math.PI / 2; trim.scale.y = 0.86; trim.position.y = -0.75 * S; P.hips.add(trim);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(HR * 0.95, 0.014, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.rotation.x = Math.PI / 2; halo.position.y = HR * 1.45; hc.add(halo);
+    const staff = new THREE.Group();
+    const pole = cylM(0.03, 0.04, 1.9, mat(0xf0e6c8), 8); pole.position.y = 0.62; staff.add(pole);
+    const ringG = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 8, 16), trimMat); ringG.position.y = 1.62; ringG.rotation.x = Math.PI / 2; staff.add(ringG);
+    const orbMat = new THREE.MeshBasicMaterial({ color: 0xfff6c8 });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), orbMat); orb.position.y = 1.78; staff.add(orb);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHolyTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.set(0.75, 0.75, 1); glow.position.y = 1.78; staff.add(glow);
+    staff.scale.setScalar(0.8); staff.position.set(-0.035, -0.12 * S, 0.2); staff.rotation.set(0.10, 0, -0.08);
+    P.handR.add(staff); P.staff = staff; P.staffOrb = orb; P.staffGlow = glow;
+  }
   if (classType === 'archer') {
     // Yay sol elde, sağ el kirişi geriyor: yay gövde önünde ve dik tutulur.
     const bow = new THREE.Group();
@@ -1668,7 +1701,7 @@ function animateEnt(e, dt) {
     e.faceT -= dt;
     const f = ents.get(e.faceKey);
     if (f) yaw = Math.atan2(f.group.position.x - pos.x, f.group.position.z - pos.z);
-  } else if (walking) {
+  } else if (walking && !e.back) {
     const tx = e.target ? e.target.x - pos.x : dx;
     const tz = e.target ? e.target.z - pos.z : dz;
     yaw = Math.atan2(tx, tz);
@@ -1809,6 +1842,54 @@ function snapEntityTo(id, x, z) {
   if (id === myId) camera.position.set(x, cameraDistance * CAMERA_Y_RATIO, z + cameraDistance * CAMERA_Z_RATIO);
 }
 
+// ---------- 4. skill efektleri: şifa, kutsal ok, hücum izi, geri atılma ----------
+function spawnHealFx(pos, big) {
+  const x = pos.x, z = pos.z, R = big ? 1.6 : 1.0;
+  for (let i = 0; i < 2; i++) {
+    const m = new THREE.MeshBasicMaterial({ color: i ? 0xffffff : 0x7dffa0, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ring = new THREE.Mesh(tpRingGeo, m); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.08 + i * 0.02, z);
+    const delay = i * 0.15;
+    addFx(ring, 0.8 + delay, (k, dt, o) => { const t = Math.max(0, (k * (0.8 + delay) - delay) / 0.8); o.scale.setScalar((0.4 + t * 2.6) * R); m.opacity = t <= 0 ? 0 : 0.9 * (1 - t); }, [m]);
+  }
+  const pm = new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const pillar = new THREE.Mesh(tpPillarGeo, pm); pillar.position.set(x, 0, z);
+  addFx(pillar, 0.9, (k, dt, o) => { o.scale.set(0.85 * R * (1 - k * 0.4), 4.2, 0.85 * R * (1 - k * 0.4)); o.position.y = 2.1; pm.opacity = 0.38 * Math.sin(Math.PI * Math.min(1, k * 1.05)); }, [pm]);
+  const crossMat = new THREE.MeshBasicMaterial({ color: 0xbfffcf, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (let i = 0; i < (big ? 10 : 7); i++) {   // yükselen artı (+) işaretleri
+    const cross = new THREE.Group();
+    const b1 = new THREE.Mesh(sparkGeo, crossMat), b2 = new THREE.Mesh(sparkGeo, crossMat);
+    b1.scale.set(0.2, 0.06, 0.06); b2.scale.set(0.06, 0.2, 0.06); cross.add(b1, b2);
+    const a0 = (i / 7) * Math.PI * 2 + rand(-0.3, 0.3), r0 = rand(0.3, 0.9) * R, rise = rand(1.8, 3.2), life = rand(0.7, 1.1), dly = rand(0, 0.25);
+    cross.position.set(x + Math.cos(a0) * r0, 0.2, z + Math.sin(a0) * r0);
+    addFx(cross, life + dly, (k, dt, o) => {
+      const t = Math.max(0, (k * (life + dly) - dly) / life);
+      o.position.set(x + Math.cos(a0 + t * 2) * r0, 0.2 + t * rise, z + Math.sin(a0 + t * 2) * r0);
+      o.scale.setScalar(t <= 0 ? 0.001 : 1 - t * 0.4); o.rotation.y += dt * 3;
+    }, [crossMat]);
+  }
+}
+function spawnHolyOrb(from, to, big, travel) {
+  const start = from.clone(), end = new THREE.Vector3(to.x, 1.2, to.z);
+  const mat2 = new THREE.SpriteMaterial({ map: getHolyTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const orb = new THREE.Sprite(mat2); orb.scale.setScalar(big ? 1.2 : 0.75); orb.position.copy(start);
+  addFx(orb, travel, (k, dt, o) => {
+    o.position.copy(start).lerp(end, k); o.position.y += Math.sin(k * Math.PI) * 0.3;
+    const sm = new THREE.SpriteMaterial({ map: getHolyTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 });
+    const sp = new THREE.Sprite(sm); sp.scale.setScalar((big ? 0.55 : 0.35) * rand(0.7, 1.1)); sp.position.copy(o.position);
+    addFx(sp, 0.28, (kk, d2, oo) => { oo.scale.multiplyScalar(1 - d2 * 2.2); sm.opacity = 0.7 * (1 - kk); }, [sm]);
+  }, [mat2]);
+}
+function spawnTrailPuff(pos, color, size) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+  const s = new THREE.Mesh(flashGeo, m); s.position.set(pos.x, pos.y + 1.0, pos.z);
+  addFx(s, 0.32, (k, dt, o) => { o.scale.set(size * (1 - k) + 0.08, size * 1.5 * (1 - k) + 0.08, size * (1 - k) + 0.08); m.opacity = 0.8 * (1 - k); }, [m]);
+}
+function spawnGroundBurst(pos, color) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const ring = new THREE.Mesh(tpRingGeo, m); ring.rotation.x = -Math.PI / 2; ring.position.set(pos.x, 0.08, pos.z);
+  addFx(ring, 0.5, (k, dt, o) => { o.scale.setScalar(0.5 + k * 2.4); m.opacity = 0.9 * (1 - k); }, [m]);
+}
+
 function spawnImpact(pos, ax, az, crit) {
   const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const flash = new THREE.Mesh(flashGeo, fm);
@@ -1856,12 +1937,17 @@ function handleHit(h) {
   const att = ents.get(h.by);
   const melee = h.kind === 'hit' || h.kind === 'crit';
   if (!melee) {
-    if (victim) spawnFloat(victim.group.position, h.text, FLOAT_COLORS[h.kind], false);
+    if (victim) {
+      if (h.text) spawnFloat(victim.group.position, h.text, FLOAT_COLORS[h.kind], false);
+      if (h.fx === 'holy') spawnHealFx(victim.group.position, false);
+      else if (h.fx === 'holycast') spawnHealFx(victim.group.position, true);
+    }
     return;
   }
   const crit = h.kind === 'crit';
   const isArrow = h.projectile === 'arrow' || h.projectile === 'powerArrow';
-  const style = h.projectile === 'powerArrow' ? 'powerShot' : h.projectile === 'arrow' ? 'archer' : (crit ? 'slam' : (att && att.isMob ? 'stab' : 'swing'));
+  const isHoly = h.projectile === 'holyBolt';
+  const style = isHoly ? 'stab' : h.projectile === 'powerArrow' ? 'powerShot' : h.projectile === 'arrow' ? 'archer' : (crit ? 'slam' : (att && att.isMob ? 'stab' : 'swing'));
   let delay = 0;
   if (att) {
     delay = startAttack(att, style, h.key);
@@ -1880,6 +1966,13 @@ function handleHit(h) {
         spawnArrowProjectile(muzzle, victim.group.position);
         if (att.parts.heldArrow) att.parts.heldArrow.visible = false;
       });
+    } else if (isHoly && victim) {
+      const tip = new THREE.Vector3();
+      if (att.parts.staffOrb) att.parts.staffOrb.getWorldPosition(tip); else tip.set(att.group.position.x, 1.8, att.group.position.z);
+      const travel = Math.max(0.12, Math.hypot(victim.group.position.x - tip.x, victim.group.position.z - tip.z) / 22);
+      const big = crit;
+      later(delay, () => { const t2 = new THREE.Vector3(); if (att.parts.staffOrb) att.parts.staffOrb.getWorldPosition(t2); else t2.copy(tip); spawnHolyOrb(t2, victim.group.position, big, travel); });
+      delay += travel;
     } else if (style !== 'stab') later(Math.max(0, delay - 0.09), () => spawnSlash(att, style));
   }
   if (victim) victim.pending++;
@@ -1925,7 +2018,15 @@ function addLog(text, color) {
 }
 const barHtml = (cls, v, max, label) =>
   `<div class="bar"><div class="fill ${cls}" style="width:${Math.min(100, (v / max) * 100)}%"></div><span>${label} ${v}/${max}</span></div>`;
-const CD_TOTAL = [2500, 5000, 5000];
+const CLASS_NAMES = { warrior: 'Savaşçı', archer: 'Okçu', priest: 'Rahip' };
+const classLabel = (c) => CLASS_NAMES[c] || 'Savaşçı';
+const CD_TOTAL = [2500, 5000, 5000, 8000];
+// 1. ve 4. tuşların simge / mana bilgisi sınıfa göre değişir
+const SKILL_UI = {
+  warrior: { s1: ['⚔️', '15 MP'], s4: ['💥', '20 MP', 'Hücum: hedefe uçarak çarpar ve savurur', 8000] },
+  archer:  { s1: ['🏹', '20 MP'], s4: ['💨', '15 MP', 'Geri Atılma: hızlıca uzaklaşır', 7000] },
+  priest:  { s1: ['🌟', '18 MP'], s4: ['💚', '25 MP', 'Şifa: kendine ve party üyelerine %20 can', 6000] },
+};
 function playSkillCast(n) {
   const slot = $('slot' + n);
   if (!slot) return;
@@ -1935,7 +2036,7 @@ function playSkillCast(n) {
   slot.classList.add('cast');
 }
 function updateCooldownHud(s) {
-  (s.cd || [0, 0, 0]).forEach((rem, i) => {
+  (s.cd || [0, 0, 0, 0]).forEach((rem, i) => {
     const slot = $('slot' + (i + 1));
     const overlay = slot.querySelector('.cd');
     const text = slot.querySelector('.cdText');
@@ -1951,13 +2052,17 @@ function updateCooldownHud(s) {
 function updateHud() {
   if (!myState) return;
   const s = myState;
-  $('stats').innerHTML = `<b>${s.name}</b> · ${s.classType === 'archer' ? 'Okçu' : 'Savaşçı'} · Lv ${s.lvl} · 💰 ${s.coins}` + (s.classType === 'archer' ? `<div>🏹 Ok: ${s.arrows ?? 0}</div>` : '') +
+  $('stats').innerHTML = `<b>${s.name}</b> · ${classLabel(s.classType)} · Lv ${s.lvl} · 💰 ${s.coins}` + (s.classType === 'archer' ? `<div>🏹 Ok: ${s.arrows ?? 0}</div>` : '') +
     barHtml('hp', s.hp, s.maxHp, 'HP') + barHtml('mp', s.mana, s.maxMana, 'MP') + barHtml('xp', s.exp, s.expNeed, 'EXP');
   $('dead').style.display = s.dead ? 'block' : 'none';
   $('invCoins').textContent = s.coins;
   $('cnt2').textContent = s.pots.hp;
   $('cnt3').textContent = s.pots.mp;
-  if (s.classType === 'archer') { $('slot1').childNodes[1].textContent = '🏹'; document.querySelector('#slot1 .sub').textContent = '20 MP'; $('invCoins').textContent = s.coins + ' · Ok: ' + (s.arrows ?? 0); } else { $('slot1').childNodes[1].textContent = '⚔️'; document.querySelector('#slot1 .sub').textContent = '15 MP'; }
+  const SK = SKILL_UI[s.classType] || SKILL_UI.warrior;
+  $('slot1').childNodes[1].textContent = SK.s1[0]; document.querySelector('#slot1 .sub').textContent = SK.s1[1];
+  $('slot4').childNodes[1].textContent = SK.s4[0]; document.querySelector('#slot4 .sub').textContent = SK.s4[1];
+  $('slot4').title = SK.s4[2]; CD_TOTAL[3] = SK.s4[3];
+  $('invCoins').textContent = s.classType === 'archer' ? s.coins + ' · Ok: ' + (s.arrows ?? 0) : s.coins;
   updateCooldownHud(s);
   const tb = $('targetBox');
   if (s.target !== null && s.target !== undefined && lastMobs[s.target]) {
@@ -1976,8 +2081,8 @@ const RARITY = [
   { name: 'Rare', color: '#5aa9ff', hex: 0x4a90ff },
   { name: 'Legend', color: '#ffcc33', hex: 0xffc400 },
 ];
-const TYPE_ICON = { weapon: '🪓', raptor: '⚔️', bow: '🏹', crossbow: '🏹', head: '⛑️', arms: '🧤', chest: '🦺', legs: '👖', feet: '👢', ring: '💍', earring: '🧿', necklace: '📿', belt: '🔗', upgradeScroll:'📜', protectionCharm:'🛡️', hpPotion:'❤️', mpPotion:'💧' };
-const TYPE_LABEL = { weapon: 'Silah', raptor: 'Raptor · Efsanevi Tırpan', bow: 'Yay', crossbow: 'Arbalet', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık', ring: 'Yüzük', earring: 'Küpe', necklace: 'Kolye', belt: 'Kemer', upgradeScroll:'Upgrade Scroll', protectionCharm:'Koruma Tılsımı', hpPotion:'HP Potu', mpPotion:'Mana Potu' };
+const TYPE_ICON = { weapon: '🪓', raptor: '⚔️', bow: '🏹', crossbow: '🏹', staff: '🪄', head: '⛑️', arms: '🧤', chest: '🦺', legs: '👖', feet: '👢', ring: '💍', earring: '🧿', necklace: '📿', belt: '🔗', upgradeScroll:'📜', protectionCharm:'🛡️', hpPotion:'❤️', mpPotion:'💧' };
+const TYPE_LABEL = { weapon: 'Silah', raptor: 'Raptor · Efsanevi Tırpan', bow: 'Yay', crossbow: 'Arbalet', staff: 'Asa · Rahip', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık', ring: 'Yüzük', earring: 'Küpe', necklace: 'Kolye', belt: 'Kemer', upgradeScroll:'Upgrade Scroll', protectionCharm:'Koruma Tılsımı', hpPotion:'HP Potu', mpPotion:'Mana Potu' };
 const SLOT_LABEL = {
   weaponL: 'Sol El', weaponR: 'Sağ El', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık',
   ring1: 'Yüzük', ring2: 'Yüzük', earring1: 'Küpe', earring2: 'Küpe', necklace: 'Kolye', belt: 'Kemer',
@@ -2168,7 +2273,7 @@ function escapeInspectText(value) {
 function showPlayerTarget(player) {
   selectedPlayerId = player.id;
   $('playerTargetName').textContent = player.name;
-  $('playerTargetInfo').textContent = `${player.classType === 'archer' ? 'Okçu' : 'Savaşçı'} · Lv ${player.lvl}`;
+  $('playerTargetInfo').textContent = `${classLabel(player.classType)} · Lv ${player.lvl}`;
   const inMyParty = partyState.members.some(x => x.id === player.id);
   const iAmLeaderOrSolo = !partyState.members.length || partyState.leader === myId;
   $('playerTargetInfo').textContent += inMyParty ? ' · 👥 Party' : (player.party ? ' · Partide' : '');
@@ -2200,7 +2305,7 @@ function renderPlayerInspect(player) {
   if (!inspectOpen) return;
   inspectData = player;
   $('inspectName').textContent = player.name || 'Oyuncu';
-  $('inspectMeta').innerHTML = `${player.classType === 'archer' ? 'Okçu' : 'Savaşçı'} · Lv ${player.lvl} · ${player.map === 'winter' ? 'Kış Toprakları' : 'Başlangıç Bölgesi'}<br>❤️ ${player.hp}/${player.maxHp} · 💧 ${player.mana}/${player.maxMana} · 💰 ${Number(player.coins)||0}`;
+  $('inspectMeta').innerHTML = `${classLabel(player.classType)} · Lv ${player.lvl} · ${player.map === 'winter' ? 'Kış Toprakları' : 'Başlangıç Bölgesi'}<br>❤️ ${player.hp}/${player.maxHp} · 💧 ${player.mana}/${player.maxMana} · 💰 ${Number(player.coins)||0}`;
   for (const k of Object.keys(inspEqEls)) paintSlot(inspEqEls[k], player.equip?.[k], SLOT_LABEL[k]);
   inspBagEls.forEach((el, i) => paintSlot(el, player.bag?.[i], ''));
   const b = player.bonus || { atk: 0, def: 0, hp: 0, mp: 0 };
@@ -2273,9 +2378,9 @@ $('partyNo').addEventListener('click', () => { if (pendingInviteFrom !== null) w
 let selectedClass = 'warrior';
 function authMessage(text, error=true){ $('authMsg').textContent=text||''; $('authMsg').style.color=error?'#ffb4a8':'#a8e6b0'; }
 function showCharacters(data){
-  $('authCard').innerHTML = `<h2>Karakter Seçimi</h2><div style="color:#b9c6d3">Hesap: ${data.username}</div><div id="charList"></div><hr style="border-color:#394653"><h3>Yeni karakter oluştur</h3><label>Karakter adı</label><input id="charName" maxlength="16" placeholder="Örn. AcarBey"><label>Sınıf</label><select id="charClass"><option value="warrior">Savaşçı · Çift Balta</option><option value="archer">Okçu · Yay</option></select><button id="createCharBtn">Karakter Oluştur</button><div id="authMsg"></div><button class="secondary" id="backLoginBtn">Hesaptan çık</button>`;
+  $('authCard').innerHTML = `<h2>Karakter Seçimi</h2><div style="color:#b9c6d3">Hesap: ${data.username}</div><div id="charList"></div><hr style="border-color:#394653"><h3>Yeni karakter oluştur</h3><label>Karakter adı</label><input id="charName" maxlength="16" placeholder="Örn. AcarBey"><label>Sınıf</label><select id="charClass"><option value="warrior">Savaşçı · Çift Balta</option><option value="archer">Okçu · Yay</option><option value="priest">Rahip · Şifacı</option></select><button id="createCharBtn">Karakter Oluştur</button><div id="authMsg"></div><button class="secondary" id="backLoginBtn">Hesaptan çık</button>`;
   const list=$('charList'); if(!data.characters.length) list.innerHTML='<p>Henüz karakterin yok. İlk karakterini oluştur.</p>';
-  data.characters.forEach(c=>{const row=document.createElement('div');row.className='char-row';const label=document.createElement('div');label.innerHTML=`<b>${c.name}</b><br><small>${c.classType==='archer'?'Okçu':'Savaşçı'} · Lv ${c.lvl||1}</small>`;const btn=document.createElement('button');btn.textContent='Oyuna Gir';btn.onclick=()=>ws.send(JSON.stringify({t:'selectCharacter',characterId:c.id}));row.append(label,btn);list.appendChild(row);});
+  data.characters.forEach(c=>{const row=document.createElement('div');row.className='char-row';const label=document.createElement('div');label.innerHTML=`<b>${c.name}</b><br><small>${classLabel(c.classType)} · Lv ${c.lvl||1}</small>`;const btn=document.createElement('button');btn.textContent='Oyuna Gir';btn.onclick=()=>ws.send(JSON.stringify({t:'selectCharacter',characterId:c.id}));row.append(label,btn);list.appendChild(row);});
   $('createCharBtn').onclick=()=>ws.send(JSON.stringify({t:'createCharacter',name:$('charName').value,classType:$('charClass').value}));
   $('backLoginBtn').onclick=()=>{location.reload();};
 }
@@ -2335,8 +2440,12 @@ ws.onmessage = (ev) => {
       const e = ents.get(key) || createEnt(key, p, false);
       e.group.userData.playerId = p.id;
       e.group.traverse(obj => { if (obj.isMesh) obj.userData.playerId = p.id; });
-      e.target.set(p.x, 0, p.z);
-      e.dashAmount = THREE.MathUtils.lerp(e.dashAmount, p.dash ? 1 : 0, 0.32);
+      e.target.set(p.x, p.air || 0, p.z);   // hücum / geri atılma sırasında havalanır
+      e.back = !!p.back;
+      e.dashAmount = THREE.MathUtils.lerp(e.dashAmount, (p.dash && !p.back) ? 1 : 0, 0.32);
+      if (p.chg) { if (!e.wasChg) spawnGroundBurst(e.group.position, 0xffb347); spawnTrailPuff(e.group.position, 0xffb347, 0.7); }
+      if (p.back) { if (!e.wasBack) spawnGroundBurst(e.group.position, 0xcde8ff); spawnTrailPuff(e.group.position, 0xcde8ff, 0.45); }
+      e.wasChg = !!p.chg; e.wasBack = !!p.back;
       e.rollProgress = 0;
       setLabel(e, (p.lead ? '👑 ' : '') + p.name, 3.5);
       syncGmBadge(e, !!p.gm);
@@ -2534,6 +2643,7 @@ function useSkill(n) {
     ws.send(JSON.stringify({ t: 'skill', n }));
   }
 }
+for (let i = 1; i <= 4; i++) { const sl = $('slot' + i); if (sl) sl.addEventListener('click', () => useSkill(i)); }
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
   if (e.repeat) return;
@@ -2552,6 +2662,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit1' || e.code === 'Numpad1') useSkill(1);
   if (e.code === 'Digit2' || e.code === 'Numpad2') useSkill(2);
   if (e.code === 'Digit3' || e.code === 'Numpad3') useSkill(3);
+  if (e.code === 'Digit4' || e.code === 'Numpad4') useSkill(4);
 });
 addEventListener('keyup', (e) => {
   // Tuş bırakma olayı başka bir elemana düşse bile hareket durumu temizlenmeli.
