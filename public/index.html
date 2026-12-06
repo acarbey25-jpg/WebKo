@@ -1322,6 +1322,73 @@ function createEnt(key, d, isMob) {
   if (!isMob && e.classType === 'archer') attachArcherModel(e);
   return e;
 }
+
+// ---------- GM rozeti: karakterin üstünde dönen, ışıklı "GM" halkası ----------
+const gmBandTex = (() => {
+  const c = document.createElement('canvas'); c.width = 768; c.height = 128;
+  const g = c.getContext('2d');
+  g.font = 'bold 88px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < 3; i++) {
+    const cx = 128 + i * 256;
+    const grad = g.createLinearGradient(0, 20, 0, 108);
+    grad.addColorStop(0, '#fff6c2'); grad.addColorStop(0.5, '#ffd34d'); grad.addColorStop(1, '#ff9d1c');
+    g.shadowColor = '#ffb400'; g.shadowBlur = 18;
+    g.lineWidth = 6; g.strokeStyle = '#7a4300'; g.strokeText('GM', cx, 68);
+    g.fillStyle = grad; g.fillText('GM', cx, 68);
+    g.shadowBlur = 0; g.fillStyle = '#fff2a8'; g.font = 'bold 40px sans-serif'; g.fillText('✦', cx + 128, 66); g.font = 'bold 88px sans-serif';
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
+})();
+const gmGlowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,230,140,0.95)'); gr.addColorStop(0.35, 'rgba(255,180,40,0.35)'); gr.addColorStop(1, 'rgba(255,140,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const gmRingGeo = new THREE.TorusGeometry(0.68, 0.035, 8, 48);
+const gmGemGeo = new THREE.OctahedronGeometry(0.1, 0);
+function createGmBadge() {
+  const root = new THREE.Group();
+  const spin = new THREE.Group(); root.add(spin);
+  const bandMat = new THREE.MeshBasicMaterial({ map: gmBandTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.5, 48, 1, true), bandMat);
+  spin.add(band);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  const ringTop = new THREE.Mesh(gmRingGeo, ringMat); ringTop.rotation.x = Math.PI / 2; ringTop.position.y = 0.3;
+  const ringBot = new THREE.Mesh(gmRingGeo, ringMat); ringBot.rotation.x = Math.PI / 2; ringBot.position.y = -0.3;
+  root.add(ringTop, ringBot);
+  const glowMat = new THREE.SpriteMaterial({ map: gmGlowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
+  const glow = new THREE.Sprite(glowMat); glow.scale.set(2.6, 2.6, 1); glow.renderOrder = 11; root.add(glow);
+  const gemMat = new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const gems = [];
+  for (let i = 0; i < 5; i++) { const gm = new THREE.Mesh(gmGemGeo, gemMat); root.add(gm); gems.push(gm); }
+  root.userData = { spin, band, bandMat, ringMat, ringTop, ringBot, glow, glowMat, gems, gemMat, ph: Math.random() * 6 };
+  root.position.y = 4.9;
+  return root;
+}
+function updateGmBadge(b, dt) {
+  const u = b.userData, t = performance.now() / 1000 + u.ph;
+  u.spin.rotation.y += dt * 2.2;
+  u.ringTop.rotation.z += dt * 1.6; u.ringBot.rotation.z -= dt * 1.6;
+  b.position.y = 4.9 + Math.sin(t * 2.2) * 0.09;
+  const pulse = 0.75 + 0.25 * Math.sin(t * 5);
+  u.bandMat.color.setScalar(0.8 + 0.4 * pulse);
+  u.ringMat.color.setHSL((0.1 + 0.08 * Math.sin(t * 1.5) + (t * 0.05) % 1) % 1, 1, 0.58);
+  u.gemMat.color.setHSL((t * 0.25) % 1, 1, 0.7);
+  u.glowMat.opacity = 0.55 + 0.35 * pulse;
+  u.glow.scale.setScalar(2.4 + 0.4 * pulse);
+  for (let i = 0; i < u.gems.length; i++) {
+    const a = t * 2.6 + i * (Math.PI * 2 / u.gems.length);
+    u.gems[i].position.set(Math.cos(a) * 0.95, Math.sin(a * 1.7) * 0.32, Math.sin(a) * 0.95);
+    u.gems[i].rotation.y += dt * 5; u.gems[i].rotation.x += dt * 3;
+  }
+}
+function syncGmBadge(e, isGm) {
+  if (isGm && !e.gmBadge) { e.gmBadge = createGmBadge(); e.group.add(e.gmBadge); }
+  else if (!isGm && e.gmBadge) { e.group.remove(e.gmBadge); e.gmBadge = null; }
+}
+
 function setLabel(e, text, y) {
   if (e.labelText === text) return;
   if (e.label) e.group.remove(e.label);
@@ -2271,7 +2338,8 @@ ws.onmessage = (ev) => {
       e.target.set(p.x, 0, p.z);
       e.dashAmount = THREE.MathUtils.lerp(e.dashAmount, p.dash ? 1 : 0, 0.32);
       e.rollProgress = 0;
-      setLabel(e, p.name, 3.5);
+      setLabel(e, (p.lead ? '👑 ' : '') + p.name, 3.5);
+      syncGmBadge(e, !!p.gm);
       e.bar.set(p.hp / p.maxHp);
       if (!e.alive && !p.dead) { e.group.position.set(p.x, 0, p.z); e.px = p.x; e.pz = p.z; }   // yeniden doğunca ışınlan
       e.alive = !p.dead;   // görünürlük döngüde: son vuruş animasyonu bitene kadar görünür kalır
@@ -2709,6 +2777,7 @@ function loop() {
     } else animateEnt(e, dt);
     if (e.mixer && !e.glbModel) e.mixer.update(dt);   // GLB okçunun mixer'ı kendi animasyon fonksiyonunda güncellenir
     updateWeaponGlow(e);
+    if (e.gmBadge) updateGmBadge(e.gmBadge, dt);
     e.group.visible = e.alive || e.pending > 0 || !!e.hit;   // ölen, son vuruşunu yedikten sonra kaybolur
   }
   updateFx(dt);
