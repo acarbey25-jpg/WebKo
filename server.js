@@ -219,28 +219,130 @@ function potionCounts(p) {
 function syncPotionCounts(p) { p.pots = potionCounts(p); }
 const MAX_STACK_SIZE = 999;
 
+// ---------- Bot kendini geliştirme sistemi ----------
+// Bot; daha iyi eşyayı giyer, işe yaramayanı satar, coin ile upgrade/tılsım/iksir alır
+// ve upgrade kağıtlarını giydiği eşyalara basar.
 function botItemScore(item) {
   if (!item || !SLOTS_FOR[item.type]) return -1;
-  return (Number(item.atk)||0)*2 + (Number(item.def)||0)*1.6 + (Number(item.hp)||0)*0.035 + (Number(item.mp)||0)*0.025 + (Number(item.plus)||0)*2 + (Number(item.rarity)||0)*0.8;
+  const u = (k) => upgradedStat(item[k], item.plus);
+  return u('atk')*2 + u('def')*1.6 + u('hp')*0.035 + u('mp')*0.025;
+}
+function botCanUse(bot, item) {
+  if (!item || !SLOTS_FOR[item.type]) return false;
+  if (bot.classType === 'warrior' && ['bow','crossbow'].includes(item.type)) return false;
+  if (bot.classType === 'archer' && ['weapon','raptor'].includes(item.type)) return false;
+  return true;
+}
+function botCount(bot, type) {
+  return bot.bag.reduce((n, it) => n + (it && it.type === type ? Math.max(1, Number(it.qty) || 1) : 0), 0);
+}
+// Silahlar: tek Raptor mu, yoksa en iyi iki balta mı daha güçlü? Genel olarak en iyisini seçer.
+function botWeaponPass(bot) {
+  for (let guard = 0; guard < 6; guard++) {
+    const carried = [];
+    bot.bag.forEach((it, idx) => { if (it && botCanUse(bot, it) && ['weapon','raptor'].includes(it.type)) carried.push({ it, idx }); });
+    for (const slot of ['weaponL','weaponR']) { const it = bot.equip[slot]; if (it && botCanUse(bot, it)) carried.push({ it, idx: -1, slot }); }
+    const byScore = (a, b) => botItemScore(b.it) - botItemScore(a.it);
+    const raptors = carried.filter(c => c.it.type === 'raptor').sort(byScore);
+    const axes = carried.filter(c => c.it.type === 'weapon').sort(byScore);
+    const topAxes = axes.slice(0, 2);
+    const axeSum = topAxes.reduce((n, c) => n + botItemScore(c.it), 0);
+    const raptorScore = raptors.length ? botItemScore(raptors[0].it) : 0;
+    if (raptors.length && raptorScore > axeSum) {
+      if (raptors[0].idx < 0) return;                    // en iyi Raptor zaten takılı
+      equipItem(bot, raptors[0].idx);
+      if (bot.bag[raptors[0].idx] === raptors[0].it) return; // takılamadı (çanta dolu)
+      continue;
+    }
+    const next = topAxes.find(c => c.idx >= 0);
+    if (!next) return;                                   // en iyi baltalar zaten takılı
+    const keep = new Set(topAxes.map(c => c.it));
+    const slot = ['weaponL','weaponR'].find(s => !bot.equip[s] || !keep.has(bot.equip[s])) || 'weaponL';
+    equipItem(bot, next.idx, slot);
+    if (bot.bag[next.idx] === next.it) return;
+  }
 }
 function botAutoEquip(bot) {
   if (!bot || !bot.isBot) return;
-  for (let i=0;i<bot.bag.length;i++) {
-    const item=bot.bag[i]; if (!item || !SLOTS_FOR[item.type]) continue;
-    if ((bot.classType==='warrior' && ['bow','crossbow'].includes(item.type)) || (bot.classType==='archer' && ['weapon','raptor'].includes(item.type))) continue;
-    const slots=SLOTS_FOR[item.type];
-    let bestSlot=null, bestOld=-1;
-    for (const slot of slots) {
-      const old=bot.equip[slot]; const score=old ? botItemScore(old) : -1;
-      if (!bestSlot || score<bestOld) { bestSlot=slot; bestOld=score; }
+  botWeaponPass(bot);
+  for (let guard = 0; guard < 30; guard++) {
+    let changed = false;
+    for (let i = 0; i < bot.bag.length; i++) {
+      const item = bot.bag[i];
+      if (!item || !botCanUse(bot, item) || ['weapon','raptor'].includes(item.type)) continue;
+      let bestSlot = null, bestOld = Infinity;
+      for (const slot of SLOTS_FOR[item.type]) {
+        const old = bot.equip[slot] ? botItemScore(bot.equip[slot]) : -1;
+        if (old < bestOld) { bestOld = old; bestSlot = slot; }
+      }
+      if (bestSlot && botItemScore(item) > bestOld) {
+        const name = item.name;
+        equipItem(bot, i, bestSlot);
+        log(bot, `🤖 Daha güçlü eşya kuşanıldı: ${name}`, '#7ee7d8');
+        changed = true;
+      }
     }
-    if (botItemScore(item)>bestOld) {
-      const old=bot.equip[bestSlot]||null;
-      bot.equip[bestSlot]=item; bot.bag[i]=old;
-      recalc(bot);
-      log(bot, `🤖 Daha güçlü eşya kuşanıldı: ${item.name}`, '#7ee7d8');
-    }
+    if (!changed) break;
   }
+}
+// Çantadaki işe yaramayan ekipmanı satar (iksir / scroll / tılsıma dokunmaz).
+function botSellJunk(bot) {
+  for (let i = 0; i < bot.bag.length; i++) {
+    const it = bot.bag[i];
+    if (it && SLOTS_FOR[it.type] && !STACKABLE_TYPES.has(it.type)) sellItem(bot, i);
+  }
+}
+// Coin ile ihtiyacı olanı alır: iksir (öncelikli) → koruma tılsımı → upgrade kağıdı.
+function botShopping(bot) {
+  const buy = (type, price, qty) => {
+    if (bot.coins < price * qty) return false;
+    bot.coins -= price * qty;
+    const item = type === 'hpPotion' || type === 'mpPotion' ? makePotion(type) : makeUpgradeSupply(type);
+    item.qty = qty;
+    return giveItem(bot, item) > 0;
+  };
+  if (botCount(bot, 'hpPotion') < 15 && buy('hpPotion', SHOP.hpPotion.price, 30)) return;
+  if (botCount(bot, 'mpPotion') < 15 && buy('mpPotion', SHOP.mpPotion.price, 30)) return;
+  if (botCount(bot, 'protectionCharm') < 2 && bot.coins >= SHOP.protectionCharm.price + SHOP.upgradeScroll.price && buy('protectionCharm', SHOP.protectionCharm.price, 1)) return;
+  if (botCount(bot, 'upgradeScroll') < 4) buy('upgradeScroll', SHOP.upgradeScroll.price, 1);
+}
+// Giydiği eşyalardan +'sı en düşük olanı yükseltir. Tılsımı yoksa sadece %100 şanslı basamakları dener.
+function botUpgrade(bot) {
+  const scrollIdx = bot.bag.findIndex(it => it && it.type === 'upgradeScroll');
+  if (scrollIdx < 0) return;
+  const charmIdx = bot.bag.findIndex(it => it && it.type === 'protectionCharm');
+  let best = null;
+  for (const slot of ALL_SLOTS) {
+    const it = bot.equip[slot];
+    if (!itemCanUpgrade(it)) continue;
+    const plus = Math.max(0, Number(it.plus) || 0);
+    if (plus >= MAX_UPGRADE) continue;
+    if ((UPGRADE_CHANCES[plus] ?? 0) < 100 && charmIdx < 0) continue;
+    const key = plus * 1000 - botItemScore(it);
+    if (!best || key < best.key) best = { slot, it, plus, key };
+  }
+  if (!best) return;
+  const chance = UPGRADE_CHANCES[best.plus] ?? 0;
+  consumeStack(bot, scrollIdx);
+  if (Math.random() * 100 < chance) {
+    best.it.plus = best.plus + 1;
+    console.log(`🤖 KankaBot: ${best.it.name} +${best.it.plus} oldu`);
+  } else if (charmIdx >= 0) {
+    consumeStack(bot, bot.bag.findIndex(it => it && it.type === 'protectionCharm'));
+    console.log(`🤖 KankaBot: upgrade başarısız, tılsım ${best.it.name} itemini kurtardı`);
+  } else {
+    bot.equip[best.slot] = null;
+    console.log(`🤖 KankaBot: ${best.it.name} yandı`);
+  }
+  recalc(bot); syncPotionCounts(bot);
+}
+function botMaintain(bot) {
+  botAutoEquip(bot);
+  botSellJunk(bot);
+  botShopping(bot);
+  botUpgrade(bot);
+  botAutoEquip(bot);   // yanan/yeni eşya sonrası boşalan slotları doldur
+  syncPotionCounts(bot);
 }
 function giveItem(p, item) {
   // Malzemeler ve iksirler aynı türde olduklarında 999'luk yığınlara bölünür.
@@ -781,6 +883,7 @@ function createFarmBot() {
 
 function updateFarmBot(bot, now) {
   if (!bot || bot.dead || !AI_BOT_ENABLED) return;
+  if (now >= (bot.nextGearTick || 0)) { bot.nextGearTick = now + 2500; botMaintain(bot); }
   const current = bot.targetId !== null ? mobs[bot.targetId] : null;
   if (!current || !current.alive || current.map !== bot.map || now >= bot.nextBotDecision) {
     let best = null, bestScore = Infinity;
