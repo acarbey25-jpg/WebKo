@@ -48,7 +48,7 @@ const ANVIL_X = 3.5, ANVIL_Z = TOWN_Z;
 const ANVIL_USE_RANGE = 3.8;
 const SUNDRIEST_X = -4.2, SUNDRIEST_Z = TOWN_Z;
 const SUNDRIEST_USE_RANGE = 5.0;
-const SHOP = { hpPotion: { name:'HP Potu', price:25 }, mpPotion: { name:'Mana Potu', price:25 }, upgradeScroll: { name:'Upgrade Kağıdı', price:500 }, protectionCharm: { name:'Koruma Tılsımı', price:1500 }, arrows: { name:'Ok Paketi (100 adet)', price:100 } };
+const SHOP = { fairy: { name:'Toplayıcı Peri', price:100000 }, hpPotion: { name:'HP Potu', price:25 }, mpPotion: { name:'Mana Potu', price:25 }, upgradeScroll: { name:'Upgrade Kağıdı', price:500 }, protectionCharm: { name:'Koruma Tılsımı', price:1500 }, arrows: { name:'Ok Paketi (100 adet)', price:100 } };
 const MAX_UPGRADE = 8;
 const UPGRADE_CHANCES = [100, 100, 95, 85, 70, 55, 40, 25];
 const ATTACK_CD = 1000;
@@ -77,10 +77,10 @@ const SELL_BASE = [4, 12, 40, 160];
 const SLOTS_FOR = {
   weapon: ['weaponR', 'weaponL'], raptor: ['weaponR'], bow: ['weaponR'], crossbow: ['weaponR'], head: ['head'], arms: ['arms'], chest: ['chest'],
   legs: ['legs'], feet: ['feet'], ring: ['ring1', 'ring2'], earring: ['earring1', 'earring2'],
-  necklace: ['necklace'], belt: ['belt'],
+  necklace: ['necklace'], belt: ['belt'], fairy: ['fairy'],
 };
 const ALL_SLOTS = ['weaponL', 'weaponR', 'head', 'arms', 'chest', 'legs', 'feet',
-  'ring1', 'ring2', 'earring1', 'earring2', 'necklace', 'belt'];
+  'ring1', 'ring2', 'earring1', 'earring2', 'necklace', 'belt', 'fairy'];
 
 // Türe göre temel statlar: yalnızca nadirlik kalitesi belirler; mob/karakter seviyesi item gücünü etkilemez.
 const BASE_STATS = {
@@ -717,6 +717,9 @@ const server = http.createServer((req, res) => {
 
 // ---------- Oyun durumu ----------
 const players = new Map();
+const lootDrops = [];
+let nextLootId = 1;
+const LOOT_LIFETIME_MS = 10000;
 
 // ---------- Party sistemi ----------
 const PARTY_MAX = 8;                 // en fazla 8 kişi
@@ -967,6 +970,24 @@ function selectNearestMob(p, cycle) {
   return pick;
 }
 
+function spawnLoot(m, killer, items, now) {
+  if (!items.length) return;
+  lootDrops.push({ id: nextLootId++, map: m.map, x: m.x, z: m.z, items, expiresAt: now + LOOT_LIFETIME_MS });
+}
+function openLoot(p, id) {
+  const d = lootDrops.find(x => x.id === Number(id) && x.map === p.map);
+  if (!d || Math.hypot(p.x-d.x,p.z-d.z) > 4.5) return log(p, 'Sandığa yaklaşmalısın.', '#ff8888');
+  sendTo(p, { t:'lootOpen', id:d.id, items:d.items.map((it,index)=>it?({index,name:it.name,rarity:it.rarity,qty:it.qty||1,plus:it.plus||0}):null).filter(Boolean) });
+}
+function takeLoot(p, id, index) {
+  const d = lootDrops.find(x => x.id === Number(id) && x.map === p.map);
+  if (!d || Math.hypot(p.x-d.x,p.z-d.z) > 4.5 || !Number.isInteger(index) || !d.items[index]) return;
+  const item = d.items[index];
+  const got = giveItem(p, item);
+  if (got > 0) d.items[index] = null;
+  if (d.items.every(x => !x)) lootDrops.splice(lootDrops.indexOf(d),1);
+  else sendTo(p,{t:'lootUpdate',id:d.id,items:d.items.map((it,i)=>it?({index:i,name:it.name,rarity:it.rarity,qty:it.qty||1,plus:it.plus||0}):null).filter(Boolean)});
+}
 function killMob(m, killer, now) {
   m.alive = false;
   m.respawnAt = now + (m.kind === 'boss' ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS);
@@ -980,11 +1001,11 @@ function killMob(m, killer, now) {
     const share = partyShareList(killer, m);
     if (share) {
       partyReward(share, exp, coins, '🏆 Boss ödülü');
-      givePartyItem(share, makeItem(1, undefined, 3));          // Boss garantili efsanevi eşya bırakır (sıradaki kişiye).
+      spawnLoot(m, killer, [makeItem(1, undefined, 3)], now); // Boss garantili efsanevi sandık bırakır.
     } else {
       killer.coins += coins;
       gainExp(killer, exp);
-      giveItem(killer, makeItem(1, undefined, 3));
+      spawnLoot(m, killer, [makeItem(1, undefined, 3)], now);
       log(killer, `Boss ödülü: +${exp} EXP, +${coins} coin ve 1 Efsanevi eşya!`, '#ffd45c');
     }
     return;
@@ -1001,14 +1022,15 @@ function killMob(m, killer, now) {
     gainExp(killer, exp);
     log(killer, `${m.name} Lv${m.lvl} öldü: +${exp} EXP, +${coins} coin`);
   }
-  const drop = (item) => (share ? givePartyItem(share, item) : giveItem(killer, item));
+  const loot = [];
   const roll = Math.random();
-  if (roll < 0.25) drop(makePotion('hpPotion'));
-  else if (roll < 0.45) drop(makePotion('mpPotion'));
-  if (Math.random() < 0.6) drop(makeItem(1));
-  if (Math.random() < 0.01) drop(makeRaptorItem());
-  if (Math.random() < 0.12) drop(makeUpgradeSupply('upgradeScroll'));
-  if (Math.random() < 0.035) drop(makeUpgradeSupply('protectionCharm'));
+  if (roll < 0.25) loot.push(makePotion('hpPotion'));
+  else if (roll < 0.45) loot.push(makePotion('mpPotion'));
+  if (Math.random() < 0.6) loot.push(makeItem(1));
+  if (Math.random() < 0.01) loot.push(makeRaptorItem());
+  if (Math.random() < 0.12) loot.push(makeUpgradeSupply('upgradeScroll'));
+  if (Math.random() < 0.035) loot.push(makeUpgradeSupply('protectionCharm'));
+  spawnLoot(m, killer, loot, now);
 }
 
 function killPlayer(p, now) {
@@ -1073,7 +1095,13 @@ function buyFromSundriest(p, id) {
   if (!isNearSundriest(p)) return log(p, 'Alışveriş için Sundriest\'in yanında olmalısın.', '#ff8888');
   const item = SHOP[id];
   if (!item) return log(p, 'Bu ürün satılmıyor.', '#ff8888');
-  if (id === 'arrows') {
+  if (id === 'fairy') {
+    if (p.equip.fairy) return log(p, 'Zaten bir Toplayıcı Perin var.', '#ff8888');
+    if (p.coins < item.price) return log(p, 'Toplayıcı Peri için 100.000 gold gerekli.', '#ff8888');
+    if (!p.bag.includes(null)) return log(p, 'Envanterinde yer yok.', '#ff8888');
+    p.coins -= item.price;
+    giveItem(p, {uid:nextItemUid++,type:'fairy',rarity:2,name:'Toplayıcı Peri',price:item.price,atk:0,def:0,hp:0,mp:0});
+  } else if (id === 'arrows') {
     if (p.classType !== 'archer') return log(p, 'Ok paketini yalnızca Okçu satın alabilir.', '#ff8888');
     if (p.coins < item.price) return log(p, 'Yeterli coin yok.', '#ff8888');
     p.coins -= item.price; p.arrows = Math.min(9999, p.arrows + 100);
@@ -1307,6 +1335,10 @@ wss.on('connection', (ws) => {
         handleGMCommand(p, m.command);
       } else if (m.t === 'openShop' && !p.dead) {
         openSundriest(p);
+      } else if (m.t === 'lootOpen' && !p.dead) {
+        openLoot(p, m.id);
+      } else if (m.t === 'lootTake' && !p.dead) {
+        takeLoot(p, m.id, Number(m.index));
       } else if (m.t === 'openPortal' && !p.dead) {
         if (!nearPortal(p)) return log(p, 'Teleport kapısına yaklaşmalısın.', '#ff8888');
         sendTo(p, { t:'portalOpen', current:p.map, destinations:Object.values(MAPS).filter(x => x.id !== p.map).map(x => ({ id:x.id, name:x.name })) });
@@ -1371,6 +1403,13 @@ setInterval(() => {
   // Botun hedef seçimi ve taktik kararları her sunucu tick'inde güncellenir.
   if (AI_BOT_ENABLED) updateFarmBot(players.get(AI_BOT_ID), now);
 
+  // Süresi dolan sandıkları temizle; peri takılı oyuncular yakındaki sandıkları otomatik toplar.
+  for (let i=lootDrops.length-1;i>=0;i--) {
+    const d=lootDrops[i];
+    if (now >= d.expiresAt) { lootDrops.splice(i,1); continue; }
+    const petOwner=[...players.values()].find(p=>!p.dead && p.map===d.map && p.equip.fairy && Math.hypot(p.x-d.x,p.z-d.z)<=5);
+    if (petOwner) { for (const it of d.items) if (it) giveItem(petOwner,it); lootDrops.splice(i,1); }
+  }
   // Oyuncular
   for (const p of players.values()) {
     if (p.dead) {
@@ -1536,6 +1575,7 @@ setInterval(() => {
       weapType: [p.equip.weaponL ? p.equip.weaponL.type : null, p.equip.weaponR ? p.equip.weaponR.type : null],
       armor: { chest:p.equip.chest ? p.equip.chest.rarity : -1, arms:p.equip.arms ? p.equip.arms.rarity : -1, legs:p.equip.legs ? p.equip.legs.rarity : -1, feet:p.equip.feet ? p.equip.feet.rarity : -1 },
     })),
+    loot: lootDrops.filter(d=>d.map===mapId).map(d=>({id:d.id,x:d.x,z:d.z,expiresAt:d.expiresAt})),
     mobs: mobs.filter((m) => m.map === mapId).map((m) => ({
       id: m.id, kind: m.kind, x: m.x, z: m.z, hp: Math.max(0, Math.round(m.hp)),
       maxHp: m.maxHp, lvl: m.lvl, name: m.name, alive: m.alive, angle: m.angle || 0,
