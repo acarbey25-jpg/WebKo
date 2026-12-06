@@ -596,8 +596,27 @@ function handleGMCommand(sender, command) {
 const PUBLIC = path.join(__dirname, 'public');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'webko-data.json');
 let database = { accounts: [] };
-try { if (fs.existsSync(DATA_FILE)) database = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { console.error('Veri dosyası okunamadı:', e.message); }
-function saveDatabase() { const tmp = DATA_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(database, null, 2)); fs.renameSync(tmp, DATA_FILE); }
+if (fs.existsSync(DATA_FILE)) {
+  try {
+    database = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    if (!database || !Array.isArray(database.accounts)) database = { accounts: [] };
+  } catch (e) {
+    // Bozuk dosyayı sessizce ezme: önce kopyasını sakla, varsa yedekten yükle.
+    const bad = DATA_FILE + '.bozuk-' + Date.now();
+    try { fs.copyFileSync(DATA_FILE, bad); } catch (_) {}
+    console.error(`⚠ Veri dosyası okunamadı (${e.message}). Kopyası saklandı: ${bad}`);
+    try { if (fs.existsSync(DATA_FILE + '.bak')) { database = JSON.parse(fs.readFileSync(DATA_FILE + '.bak', 'utf8')); console.error('✔ Hesaplar .bak yedeğinden yüklendi.'); } } catch (_) {}
+  }
+}
+console.log(`📁 Veri dosyası: ${path.resolve(DATA_FILE)} · ${database.accounts.length} hesap yüklendi`);
+let lastBackupAt = 0;
+function saveDatabase() {
+  const tmp = DATA_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(database, null, 2));
+  // En fazla 5 dakikada bir, bir önceki sağlam sürümü .bak olarak sakla.
+  if (Date.now() - lastBackupAt > 300000 && fs.existsSync(DATA_FILE)) { try { fs.copyFileSync(DATA_FILE, DATA_FILE + '.bak'); lastBackupAt = Date.now(); } catch (_) {} }
+  fs.renameSync(tmp, DATA_FILE);
+}
 for (const a of database.accounts || []) for (const c of a.characters || []) { const d=c.data||{}; for (const it of [...(d.bag||[]),...Object.values(d.equip||{})]) if (it && Number.isFinite(it.uid)) nextItemUid=Math.max(nextItemUid,it.uid+1); }
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) { const hash = crypto.scryptSync(password, salt, 64).toString('hex'); return { salt, hash }; }
 function verifyPassword(password, account) { const h = crypto.scryptSync(password, account.salt, 64); const old = Buffer.from(account.passwordHash, 'hex'); return old.length === h.length && crypto.timingSafeEqual(h, old); }
