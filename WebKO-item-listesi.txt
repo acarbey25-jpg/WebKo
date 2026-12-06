@@ -1,0 +1,197 @@
+WEBKO - ITEM LISTESI
+Kaynak: WebKO-mob-gm-konsolu.zip icindeki server.js (mevcut prototip item katalogu)
+
+============================================================
+1) SILAHLAR
+============================================================
+- Balta
+- Savas Baltasi
+- Kemik Baltasi
+- Cift Agizli Balta
+
+GM komutunda kisaltma/alternatif adlar:
+- Balta
+- Silah
+- Weapon
+- Cift Balta
+
+Not: Bu silahlar Savasci karakterine verilir. GM ile verildiginde Efsanevi kalitede olusturulur.
+
+============================================================
+2) OZEL SILAH
+============================================================
+- Raptor
+
+Notlar:
+- Yalnizca Efsanevi kalite.
+- Yalnizca Savasci karakterine verilir.
+- +0 ile +8 arasi verilebilir.
+- Raptor takilinca cift baltalar elden cikarilip envantere alinir.
+- GM komutu: /c Orc raptor 8 1
+
+============================================================
+3) OKCU SILAHLARI
+============================================================
+- Avci Yayi
+- Mese Yay
+- Kompozit Yay
+
+GM komutunda alternatif adlar:
+- Yay
+- Bow
+
+Not: Yay yalnizca Okcu karakterine verilir.
+
+============================================================
+4) ZIRH VE GIYSI
+============================================================
+Kafa:
+- Miğfer
+- Boynuzlu Baslik
+- Demir Kask
+
+Kol:
+- Eldiven
+- Kol Zirhi
+- Pence Bileklik
+
+Gogus:
+- Gogusluk
+- Deri Yelek
+- Zincir Zirh
+
+Bacak:
+- Pantolon
+- Bacak Zirhi
+- Deri Dizlik
+
+Ayak:
+- Bot
+- Celik Cizme
+- Deri Cizme
+
+GM komutunda kullanilabilecek kategori adlari:
+- Migfer / Kask / Head
+- Eldiven / Kol Zirhi / Arms
+- Gogusluk / Zincir Zirh / Chest
+- Pantolon / Bacak Zirhi / Legs
+- Bot / Cizme / Feet
+
+============================================================
+5) TAKI
+============================================================
+Yuzuk:
+- Yuzuk
+- Muhur Yuzuk
+- Kemik Yuzuk
+
+Kupe:
+- Kupe
+- Kemik Kupe
+- Til sim Kupe
+
+Kolye:
+- Kolye
+- Tilsim Kolye
+- Dis Kolyesi
+
+Kemer:
+- Kemer
+- Deri Kemer
+- Savas Kemeri
+
+GM komutunda kategori adlari:
+- Yuzuk / Ring
+- Kupe / Earring
+- Kolye / Necklace
+- Kemer / Belt
+
+============================================================
+6) TUKETILEBILIR / YIGINLANABILIR ESYALAR
+============================================================
+- HP Potu
+- Mana Potu
+- Upgrade Scroll
+- Koruma Tilsimi
+
+GM komutunda alternatif adlar:
+HP Potu:
+- HP Potu
+- HP Potion
+- Can Potu
+
+Mana Potu:
+- Mana Potu
+- MP Potu
+- Mana Potion
+
+Upgrade Scroll:
+- Upgrade Scroll
+- Scroll
+- Upgrade
+
+Koruma Tilsimi:
+- Koruma Tilsimi
+- Protection Charm
+- Charm
+
+Bu esyalar envanterde yiginlanir. Mevcut kodda maksimum yigin 999 adettir.
+
+============================================================
+7) ESYA KALITELERI
+============================================================
+- Common: Yesil
+- Uncommon: Gri / gumus
+- Rare: Mavi
+- Legend (Efsanevi): Altin
+
+Rastgele dusen normal esyalar mob seviyesine gore kalite kazanabilir.
+GM ile verilen ekipmanlar Efsanevi olarak olusturulur.
+Raptor sadece Efsanevi'dir; Common, Uncommon veya Rare varyanti yoktur.
+
+============================================================
+8) UPGRADE
+============================================================
+- En dusuk: +0
+- En yuksek: +8
+- Basari oranlari:
+  +0 -> +1 : %100
+  +1 -> +2 : %100
+  +2 -> +3 : %95
+  +3 -> +4 : %85
+  +4 -> +5 : %70
+  +5 -> +6 : %55
+  +6 -> +7 : %40
+  +7 -> +8 : %25
+
+Koruma Tilsimi kullanilmazsa basarisiz upgrade'de item yanar.
+Koruma Tilsimi secilirse basarisizlikta item korunur ve tilsim tuketilir.
+
+============================================================
+9) GM ITEM VERME KOMUTU
+============================================================
+Komut bicimi:
+/c KarakterAdi ItemAdi UpgradeSeviyesi Adet
+
+Ornekler:
+/c Orc raptor 8 1
+/c Orc Balta 8 1
+/c Orc Avci Yayi 5 1
+/c Orc HP Potu 0 50
+/c Orc Mana Potu 0 50
+/c Orc Upgrade Scroll 0 100
+/c Orc Koruma Tilsimi 0 20
+
+Kurallar:
+- Karakter adi tek kelime olmali; mevcut komut ayirici bosluga gore calisir.
+- Item adi birden fazla kelime olabilir.
+- Upgrade seviyesi 0-8 arasinda olmali.
+- Adet 1-999 arasinda olmali.
+- Ekipmanlar tek adet verilir; adet girisi 1 disinda olsa da tek adet uygulanir.
+- Pot, Scroll ve Koruma Tilsimi yiginlanabilir.
+- Komut mevcut prototipte yalnizca komutu yazan oyuncunun kendi karakterine item verir.
+
+============================================================
+10) ONEMLI KATALOG NOTU
+============================================================
+Bu dosya mevcut WebKO kaynak kodunda tanimli item adlarini listeler. Her isim ayri bir model/ikon anlamina gelmez; ayni item turu icin farkli adlar, ayni mevcut ekipman modelini ve stat turunu kullanabilir. Yeni item eklenirken katalog, ikon/model ve GM komut eslestirmesi ayri ayri genisletilmelidir.

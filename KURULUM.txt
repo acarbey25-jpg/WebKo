@@ -1,0 +1,204 @@
+WEBKO - HESAP / KARAKTER / OKÇU GÜNCELLEMESİ
+
+KURULUM
+1) ZIP dosyasını bir klasöre çıkar.
+2) Bu klasörde terminal / CMD aç.
+3) npm install
+4) npm start
+5) Tarayıcıdan http://localhost:3000 adresine gir.
+
+YENİ ÖZELLİKLER
+- Kullanıcı adı ve şifre ile hesap kaydı / girişi.
+- Hesap başına en fazla 3 karakter.
+- Karakter seçme ve yeni karakter oluşturma ekranı.
+- Savaşçı: mevcut çift baltalı karakter.
+- Okçu: yay modeli, sırtında ok sadağı, uçan ok görseli.
+- Okçu menzili savaşçının 2 katı (7 oyun birimi / 3.5 oyun birimi).
+- Okçu normal saldırısı ve 1 tuşunda Güçlü Ok skili.
+- Okçu başlangıçta 100 okla başlar; yaratık öldürdükçe 4-8 ok kazanır.
+- Karakter seviyesi, EXP, coin, HP/MP, iksirler, konum, çanta ve ekipman kaydedilir.
+- Kayıtlar sunucunun yanında oluşturulan webko-data.json dosyasında tutulur.
+
+ÖNEMLİ
+- webko-data.json dosyasını silme; hesaplar ve karakter kayıtları bu dosyadadır.
+- Düzenli yedek almak için sunucuyu kapatıp bu dosyanın kopyasını al.
+- Bu sürüm prototip amaçlıdır. İnternete herkese açık yayınlamadan önce HTTPS/WSS,
+  oturum güvenliği, hız sınırlama ve veritabanı yedekleme gibi ek güvenlik önlemleri gerekir.
+- Projede mevcut Three.js CDN kullanımı korunmuştur; ilk açılışta internet bağlantısı gerekir.
+
+SON GÜNCELLEME - OKÇU ANİMASYONU / DASH
+- Okçu yayı artık sol elde tutar; sağ el kirişi gerer.
+- Normal saldırıda yay kaldırma, kiriş çekme ve bırakma animasyonu eklendi.
+- 1 numaralı Güçlü Ok yeteneğinde daha uzun çekiş ve güçlü atış pozu eklendi.
+- Ok, yaydan ayrılıp hedefe doğru uçan ayrı bir projectile olarak gönderilir.
+- SHIFT ile ileri atılma (dash) eklendi. Hareket sunucu tarafından doğrulanır; hızlanıp yavaşlayan kayma hissi verir.
+- Dash süresi yaklaşık 0,38 saniye, bekleme süresi 1,8 saniyedir.
+- Kontroller: WASD hareket, SHIFT dash, 1 Güçlü Ok, 2 HP iksiri, 3 MP iksiri, I envanter.
+
+GÜNCELLEME NOTU
+- Mevcut proje klasörünün dosyalarını bu pakettekilerle güncelle.
+- webko-data.json dosyanı KORU; bu ZIP'in içinde kayıt dosyası bulunmaz.
+
+
+SON GÜNCELLEME - ANVIL / ITEM UPGRADE / GÜVENLİ BÖLGE
+- Haritanın başlangıç çevresine yeşil sınırla gösterilen güvenli kasaba alanı eklendi.
+- Güvenli alanın merkezine Anvil (örs) yerleştirildi. Örsün yanına gidip E tuşuna basarak veya örse tıklayarak upgrade ekranını aç.
+- Moblar güvenli bölgeye giremez; bu alandaki oyuncuları hedef almazlar. Mob spawn noktaları da güvenli alanın dışında kalır.
+- Yeni karakterlere başlangıç için 2 Upgrade Scroll ve 1 Koruma Tılsımı verilir.
+- Moblardan ayrıca Upgrade Scroll (%12) ve Koruma Tılsımı (%3,5) düşebilir. Bu oranlar prototip dengeleme değerleridir.
+- Upgrade edilebilen eşyalar: silah, yay, zırh ve takılar. Eşya çantada olmalıdır; önce takılıysa çıkar.
+- Maksimum yükseltme +8. Başarı oranları: +0→+1 %100, +1→+2 %100, +2→+3 %95, +3→+4 %85, +4→+5 %70, +5→+6 %55, +6→+7 %40, +7→+8 %25.
+- Başarılı yükseltme itemin + seviyesini artırır. Her + seviyesi, itemin temel statlarını %12 artırır; item takıldığında karakter bonuslarına yansır.
+- Başarısızlıkta Koruma Tılsımı seçilmediyse item tamamen yok olur. Koruma Tılsımı seçildiyse item mevcut + seviyesinde kalır ve tılsım tüketilir. Scroll her denemede tüketilir.
+- Koruma Tılsımı başarılı denemede tüketilmez; yalnızca başarısızlıkta itemi kurtardığında harcanır.
+- Upgrade işlemi sunucuda doğrulanır; oyuncu Anvil yakınında değilse işlem reddedilir. Item/scroll/tılsım kontrolleri ve kayıt sunucu tarafındadır.
+- Upgrade sonucu, item seviyesi, item kaybı ve tüketilen malzemeler webko-data.json dosyasına kaydedilir.
+
+KONTROLLER
+- WASD: hareket
+- SHIFT: dash
+- E: Anvil (örs) kullan
+- Anvil'e sol tık: Upgrade ekranı
+- I: Envanter
+- ESC: açık pencereyi kapat
+
+ÖNEMLİ: Güncelleme dosyalarını mevcut proje dosyalarının üzerine çıkar. webko-data.json dosyanı ASLA silme veya ZIP içindeki başka bir dosyayla değiştirme. Mevcut karakter ve hesap kayıtların bu dosyadadır.
+
+
+ENVANTER - STACK / YIĞIN SİSTEMİ
+- Upgrade Scroll ve Koruma Tılsımı artık aynı türden olduklarında tek envanter slotunda birikir.
+- Bir slottaki maksimum yığın miktarı 999'dur; 999'u aşan miktarlar yeni slota yerleşir.
+- Envanter hücresinin sağ üstünde adet görünür; eşya açıklamasında da miktar yazılır.
+- Her upgrade denemesinde 1 Upgrade Scroll tüketilir. Koruma Tılsımı yalnızca başarısızlıkta itemi kurtardığında 1 adet tüketilir.
+- Eski kayıt dosyalarında adet bilgisi bulunmayan malzemeler otomatik olarak x1 kabul edilir.
+- Yığın halinde satılan malzemelerin satış bedeli adet ile çarpılır.
+
+
+ENVANTER - HP / MANA POTLARI
+- HP Potu ve Mana Potu artık envanterde eşya olarak görünür.
+- Aynı tür potlar tek slota birikir; maksimum yığın 999 adettir.
+- 2 tuşu envanterdeki ilk HP Potunu, 3 tuşu ilk Mana Potunu kullanır.
+- Pot kullanıldığında yığın miktarı bir azalır; son pot kullanılırsa slot boşalır.
+- Moblardan HP ve Mana Potu düşebilir; drop doğrudan envantere eklenir.
+- Önceki sürümde ayrı sayaçta duran pot miktarları ilk girişte otomatik olarak envantere aktarılır. Eski kayıtların kaybolmaması için webko-data.json dosyanızı koruyun.
+
+SON GÜNCELLEME - GOBLIN / KÖPEK MOBLARI ve GM KONSOLU
+- Haritadaki yaratık sayısı 12'den 18'e çıkarıldı.
+- Goblinlerin yanına yeni dört ayaklı Köpek modeli eklendi. Köpeklerde kuyruk, bacak ve kafa hareket animasyonları bulunur.
+- Her yaratığın seviyesi doğarken ve yeniden doğarken rastgele Lv 1-50 arasında belirlenir.
+- Yaratık canı, verdiği hasar, EXP ve coin ödülü seviyesine göre artar. Köpekler Goblinlerden biraz daha hızlı ve saldırgandır.
+- Güvenli bölge kuralı korunur; moblar kasabaya giremez ve güvenli bölgedeki oyunculara saldıramaz.
+- Ekranın solundaki GM düğmesine tıklayarak komut konsolunu aç. Komutu yazıp Enter'a veya Komutu Gönder'e bas.
+- Komut biçimi: /c Nick itemadı seviyesi adet
+- Örnek: /c Orc raptor 8 1  -> kendi karakterine +8 Efsanevi Raptor verir.
+- Örnek: /c Orc HP Potu 0 50 -> 50 HP Potu verir.
+- Örnek: /c Orc Upgrade Scroll 0 100 -> 100 Upgrade Scroll verir.
+- Örnek: /c Orc Koruma Tılsımı 0 20 -> 20 Koruma Tılsımı verir.
+- Ekipmanlar tek adet verilir; adet parametresi ekipmanda 1 olmalıdır. Stack olan malzemelerde adet 1-999 arasında girilebilir.
+- Desteklenen temel ekipman adları: Raptor, Balta, Yay, Miğfer, Eldiven, Göğüslük, Pantolon, Bot, Yüzük, Küpe, Kolye, Kemer. Ekipmanlar GM komutuyla Efsanevi kalitede verilir.
+- Yay yalnızca Okçuya, Balta ve Raptor yalnızca Savaşçıya verilir.
+- Güvenlik: Bu prototipte GM komutu yalnızca komutu yazan oyuncunun kendi karakterine item verebilir. İnternete açık sunucuya taşımadan önce GM yetki listesi ve yönetici kimlik doğrulaması eklenmelidir.
+- webko-data.json dosyanı koru; bu güncelleme mevcut hesap ve karakter kayıtlarını silmez.
+
+
+SON GÜNCELLEME - ITEM LEVEL KALDIRILDI / RARITY DENGESİ
+- Ekipmanların kendi Lv/item seviyesi kaldırıldı. Item açıklamasında artık item Lv görünmez.
+- Item gücü yalnızca kalitesine (Common / Uncommon / Rare / Legend) bağlıdır; mob seviyesi veya karakter seviyesi item statlarını büyütmez.
+- Kalite renkleri: Common yeşil, Uncommon gri, Rare mavi, Legend altın.
+- Sabit kalite çarpanları: Common x1.0, Uncommon x1.4, Rare x1.9, Legend x2.8. Her kalite kendi stat aralığında kalır; düşük kalite item yüksek item seviyesinden dolayı daha güçlü olamaz.
+- Mob seviyesi 1-50 olarak kalır; yalnızca mobun canı, saldırısı, EXP ve coin ödülünü etkiler. Item kalitesi mob seviyesinden bağımsız rastgele belirlenir.
+- Drop kalite oranları: Common %65, Uncommon %25, Rare %8, Legend %2. Bu oranlar tüm mob seviyelerinde aynıdır.
+- Raptor yalnızca Legend kalitesindedir ve sabit Legend stat aralığında üretilir.
+- Önceden kaydedilmiş itemlerin eski seviye kaynaklı yüksek statları, ilk karakter girişinde kaliteye göre sabit stat aralığına dönüştürülür. Bu dönüşüm UID tabanlıdır; sonraki girişlerde aynı statlar korunur. Itemlerin upgrade (+) seviyeleri korunur.
+- GM komutundaki seviye parametresi item seviyesi değil, upgrade (+) seviyesidir: /c Nick itemadı upgrade(+) adet. Örnek: /c Orc raptor 8 1.
+- webko-data.json dosyanı koru; hesaplar, karakterler ve item kayıtların bu dosyadadır.
+
+SON GÜNCELLEME - KADİM MUHAFIZ BOSS
+- Haritaya tek bir boss eklendi: Kadim Muhafız. Sunucu açıldıktan 60 saniye sonra haritada belirir; öldürüldükten 60 saniye sonra yeniden doğar.
+- Boss, güvenli bölgenin dışında sabit başlangıç noktasında ortaya çıkar; oyuncuları takip eder ve güvenli alana giremez.
+- Özel yetenek: Hilal Darbesi. Boss, önündeki yaklaşık 160 derecelik yarım hilal alanını kırmızı renkle işaretler. Darbe gelmeden önce 1,4 saniyelik kaçış süresi vardır.
+- Kırmızı hilal alanı boss'un önünde 4,2-10 oyun birimi mesafeyi kapsar. İşaretli alanda kalan oyuncular maksimum canlarının yaklaşık %55'i kadar hasar alır (savunma hasarı azaltır). Alanın dışına çıkarak saldırıdan kaçılabilir.
+- Hilal Darbesi kullanıldıktan sonra 10 saniye bekleme süresi vardır. Boss hazırlık sırasında yönünü ve konumunu sabit tutar.
+- Boss 15.000 HP ile gelir. Yenildiğinde son vuruşu yapan oyuncu 1.500 EXP, 3.000 coin ve garantili 1 Efsanevi eşya kazanır.
+- Boss'u seçmek için sol tıkla; hedef canı üstte görünür. Kırmızı hilal göründüğünde alanın dışına çık.
+- webko-data.json dosyanı koru; bu güncelleme hesap ve karakter kayıtlarını silmez.
+
+
+SUNDRIEST NPC VE GM GOLD KOMUTU (GÜNCELLEME)
+--------------------------------------------------
+- Güvenli bölgede SUNDRIEST adlı alışveriş NPC'si bulunur. NPC'ye sol tıklayarak mağazayı açabilirsin.
+- Sundriest: HP Potu (25 coin), Mana Potu (25 coin), Upgrade Kağıdı (500 coin), Koruma Tılsımı (1.500 coin) ve Okçu için 100 ok paketi (100 coin) satar.
+- Satın alma sunucu tarafında kontrol edilir; yeterli coin ve envanter alanı yoksa ücret alınmaz.
+- GM konsoluna /g Nick miktar yazarak kendi karakterine coin ekleyebilirsin. Örnek: /g Orc 50000 komutu 50.000 coin ekler.
+- Mevcut /c item verme komutu çalışmaya devam eder.
+
+
+SON GÜNCELLEME - OKÇU ARBALETİ VE YAY TUTUŞU
+--------------------------------------------------
+- Okçu için yeni silah türü: Arbalet (Crossbow). Envanterde Yay gibi Sağ El silah yuvasına takılır.
+- GM komutu: /c Nick arbalet 0 1 (örnek: /c Orc arbalet 0 1). Arbalet yalnızca Okçu karakterine verilebilir ve upgrade edilebilir.
+- Arbalet, Okçu'nun mevcut menzilli saldırı ve ok mühimmatı sistemini kullanır; ok sayısı saldırılarda azalır.
+- Arbalet için ayrı 3B model, tetik kabzası, yatay kollar, kiriş ve cıvata eklendi. Efsanevi +6 / diğer kaliteler +8 parıltı sistemi desteklenir.
+- Yayın tutuşu düzeltildi: el, kiriş yerine sapın kavrama bölümüne oturur; kiriş elin ön düzlemine taşındı.
+- Mevcut karakterler, envanter ve webko-data.json korunur.
+
+Guncelleme: Arbalet kollarinin dis uclari asagi bakacak sekilde duzenlendi. Saldirida yalnizca arbaletin takili oldugu sol kol ileri-yukari kalkip kisa tepme yapar ve geri iner.
+
+SON GÜNCELLEME - ÖZEL 3D OKÇU MODELİ
+- Okçu karakterinin prosedürel gövdesi yerine Parameswara Chronicles Kings Archer GLB modeli kullanılır.
+- Modelin yay ve ok meshleri, karakterin sunucu durumundaki silah türüne göre gösterilir.
+- GLB içindeki Mixamo animasyonu karakter üzerinde oynatılır.
+- Model dosyası public/models/king_archer_bow.glb konumundadır; bu dosyayı silmeyin veya taşımayın.
+- İlk açılışta GLTFLoader ve SkeletonUtils dosyaları Three.js CDN üzerinden yüklenir; internet bağlantısı gerekir.
+- Saldırı/koşu/dash gibi oyun hareketleri mevcut sunucu ve karakter hareket sistemiyle devam eder. GLB'nin tek gömülü animasyonu döngü halinde oynatılır; ayrı saldırı animasyonu henüz bu modele retarget edilmemiştir.
+
+OKCU 3D ANIMASYON GUNCELLEMESI
+- Karakter hareketsizken GLB modelinin temel/bekleme pozu kullanilir.
+- Karakter hareket ettiginde Mixamo iskeletine prosedurel kosu/yurume hareketi uygulanir.
+- Okcu saldirisi basladiginda modelin GLB icindeki atis animasyonu oynatilir; saldiri bitince kosu veya bekleme pozuna doner.
+- Animasyon durumlari istemci tarafinda calisir; sunucu ve webko-data.json kayit yapisi degistirilmemistir.
+
+
+SON GÜNCELLEME - OKÇU IDLE / KOŞU KEMİK ANİMASYONU
+- Okçunun T-pose bekleme duruşu, omuz kemikleri üzerinden doğal kollar aşağıda pozuna çevrilir.
+- Hareket halinde kalça, üst bacak, diz, ayak ve omuz kemikleri dönüşümlü animasyon alır.
+- Hareket algılama eşiği düşürüldü; kısa adımlarda da koşu animasyonu devreye girer.
+- Ok atma saldırı klibi ve karakter yön dönüşü korunmuştur.
+
+SON GÜNCELLEME - OKÇU DURUŞ / YÜRÜME / TAKLA
+- Okçu artık beklerken T-pose'da değil: kollar aşağıda, nefes alan doğal idle duruşu (public/models/archer_idle.json).
+- Yürürken gerçek adım atar (bacak, diz, karşılıklı kol sallama); adım hızı karakterin gerçek hızına bağlı, kayma yok.
+- SHIFT atılma: öne eğilip kolları geriye atar. SHIFT takla: toplanıp öne doğru tam takla atar.
+- Eski kodda kemik isimleri ("mixamorig:...") three.js tarafından ':' karakteri silindiği için bulunamıyordu; bu düzeltildi.
+
+SON GÜNCELLEME - OKÇU KIYAFET RENGİ
+- Okçu artık zırh giyince kıyafeti nadirlik rengine göre değişir (Common yeşil, Uncommon gri, Rare mavi, Legend altın).
+- Göğüslük gövdeyi, Kol eldiven/kolları, Donluk bacakları, Ayaklık botları boyar. Eşyayı çıkarınca o bölge eski siyah haline döner.
+- Renk dokunun gölge ve detayıyla karışır; kıyafet düz boyalı görünmez. Kafa/kapüşon boyanmaz.
+
+SON GÜNCELLEME - OKÇU SİLAH GÖRÜNÜMÜ
+- Takılı yay artık gerçekten görünür: yay takılıysa yay, arbalet takılıysa arbalet elde durur, hiçbir şey takılı değilse eller boş.
+- Yay nadirliğine göre boyanır (Common yeşil, Uncommon gri, Rare mavi, Legend altın). Yay +8 (Legend +6) olunca renginde parlar.
+- Yay kol aşağıdayken de dik tutulur; arbalet karakterin önüne bakar.
+
+
+HARİTA GÜNCELLEMESİ
+- Yeni harita: organik kıyı çizgisi, çimen dokusu, ağaç kümeleri, taşlık alanlar ve kasaba meydanı.
+- Kasaba ve başlangıç noktası haritanın güneyine (0, 38) taşındı. Ölüm sonrası doğuş da kasabadadır.
+- Goblin/köpekler 5li slot kümeleri halinde bölgesel alanlarda doğar ve kendi bölgelerinde dolaşır.
+- Kadim Muhafız haritanın sol üst bölgesine taşındı.
+- Güncelleme sırasında webko-data.json dosyasına dokunmayın; mevcut hesap/karakter kayıtlarınız korunmalıdır.
+
+
+SON GÜNCELLEME - WINTER (KAR) HARİTASI VE TELEPORT KAPISI
+- Yeni harita: Winter. Karlı çam ormanı, buz yamaları, buz kristalleri, kar yağışı ve kamp ateşli küçük bir güvenli kamp alanı vardır.
+- Winter'da da aynı moblar (Goblin / Köpek, 18 adet, Lv 1-50) kendi bölgelerinde doğar. Kadim Muhafız boss'u yalnızca ana haritadadır.
+- Teleport kapısı: ana haritada kasabanın içinde (örsün yakınında), Winter'da kampın kuzey ucunda bulunur.
+- Kullanım: kapıya yaklaş ve kapıya SOL TIKLA -> önünde gidilebilecek haritanın adı çıkar -> isme ÇİFT TIKLA -> ışınlanırsın.
+  Winter'daki kapıya tıklayınca "Ana Harita" çıkar, çift tıklayınca geri dönersin. ESC veya Kapat ile panel kapanır.
+- Kapıdan uzaksan sunucu ışınlanmayı reddeder (kapıya yaklaşman gerekir).
+- Hedef seçme, saldırı ve görünürlük harita bazlıdır: her oyuncu yalnızca kendi haritasındaki oyuncu ve mobları görür.
+- Anvil ve Sundriest yalnızca ana haritadadır. Winter'da ölürsen ana haritadaki kasabada doğarsın.
+- Karakterin bulunduğu harita webko-data.json içinde saklanır; eski kayıtlar otomatik olarak ana haritada başlar.
+- Küçük hata düzeltmesi: HUD'daki 1 numaralı yetenek yazısı seçicisi düzeltildi (konsolda her tick tekrarlanan hata veriyordu).
+- Güncelleme için server.js ve public/index.html dosyalarını üzerine yaz; webko-data.json dosyanı KORU.
