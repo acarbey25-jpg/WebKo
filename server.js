@@ -5,7 +5,7 @@ const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
 
 // ---------- Ayarlar ----------
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const TICK_MS = 50;          // saniyede 20 güncelleme
 const SPEED = 6;             // oyuncu hızı
 const MAP_HALF = 50;

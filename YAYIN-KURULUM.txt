@@ -1,0 +1,25 @@
+WEBKO - DÜZELTİLMİŞ YAYIN PAKETİ
+
+BU PAKETTE
+- public/index.html ve public/models/ dahil oyun ön yüzü
+- Render için server.js ve package.json
+- Vercel için vercel.json
+- WebSocket bağlantısı wss://webko.onrender.com olarak ayarlandı
+- Render PORT ortam değişkeni kullanılıyor
+- DATA_FILE ortam değişkeni ile kalıcı kayıt yolu seçilebiliyor
+- Lambert materyalindeki metalness/roughness uyarısı düzeltildi
+
+GITHUB
+Bu paketin TÜM içeriğini webko deposunun köküne yükle. Yüklemeden önce depoda eski public klasörü varsa silip bununla değiştir. package.json, server.js, public/, vercel.json aynı kök seviyede olmalı.
+
+VERCEL
+Vercel projesinde Root Directory boş (repository root), Output Directory public olmalı. vercel.json outputDirectory=public ayarını içerir.
+
+RENDER
+Mevcut Web Service aynı GitHub deposunun kök dizininden çalışmalı. Build Command: npm install. Start Command: npm start. Render PORT değişkenini otomatik sağlar.
+
+ÇOK ÖNEMLİ - HESAP VERİSİ
+Orijinal ZIP içindeki webko-data.json gerçek kullanıcı hesabı, parola hash'i ve karakter kayıtları içeriyordu. Güvenlik nedeniyle bu dosya bu yayın ZIP'ine eklenmedi ve .gitignore ile GitHub'a yüklenmesi engellendi. GitHub deposunda daha önce webko-data.json yayınlandıysa dosyayı depodan kaldır; public repo geçmişinde kalmış olabileceği için ilgili hesabın parolasını değiştir. Eski kayıtları korumak istiyorsan dosyayı herkese açık depoya koyma; Render'da kalıcı disk oluşturup dosyayı /var/data/webko-data.json yoluna güvenli şekilde taşı. Bunun için Render Environment Variables içinde DATA_FILE=/var/data/webko-data.json ayarla. Kalıcı disk yoksa yeniden deploy/instance değişiminde yerel dosya kaybolabilir.
+
+TEST
+Yerelde npm install ardından npm start; http://localhost:3000. Yayında https://webko-beta.vercel.app aç ve DevTools Console'da WebSocket hatası olmadığını kontrol et.

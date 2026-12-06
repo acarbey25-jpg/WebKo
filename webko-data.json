@@ -265,19 +265,30 @@
             "name": "Orc",
             "classType": "warrior",
             "color": 9134655,
-            "x": -6.606601717798203,
-            "z": 26.210102541380085,
+            "x": -0.4180051489346053,
+            "z": 36.37111984690677,
             "lvl": 54,
-            "exp": 324,
-            "coins": 133962,
-            "hp": 1595,
+            "exp": 1871,
+            "coins": 134971,
+            "hp": 1557,
             "mana": 813,
             "pots": {
               "hp": 0,
               "mp": 0
             },
             "bag": [
-              null,
+              {
+                "uid": 621,
+                "type": "arms",
+                "rarity": 0,
+                "plus": 0,
+                "atk": 1,
+                "def": 2,
+                "hp": 0,
+                "mp": 0,
+                "name": "Kol Zırhı",
+                "price": 4
+              },
               null,
               null,
               null,
@@ -328,7 +339,7 @@
                 "type": "mpPotion",
                 "rarity": 0,
                 "plus": 0,
-                "qty": 63,
+                "qty": 64,
                 "name": "Mana Potu",
                 "atk": 0,
                 "def": 0,
@@ -506,7 +517,7 @@
             "arrows": 100
           },
           "createdAt": 1796508760997,
-          "updatedAt": 1796567448347
+          "updatedAt": 1796579308919
         },
         {
           "id": "b6c2db5b-10ab-4d8f-9552-87625a65e50a",

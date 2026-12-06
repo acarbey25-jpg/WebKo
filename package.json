@@ -9,7 +9,7 @@
   "dependencies": {
     "ws": "^8.18.0"
   },
-  "devDependencies": {
-    "vite": "^8.4.1"
+  "engines": {
+    "node": ">=18"
   }
 }

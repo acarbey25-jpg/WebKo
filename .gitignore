@@ -1,0 +1,4 @@
+node_modules/
+webko-data.json
+*.tmp
+.env
