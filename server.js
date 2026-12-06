@@ -865,6 +865,28 @@ function gainExp(p, amount) {
   }
 }
 
+// ---------- Z: en yakın hedef / R: hedefe koş ve vur ----------
+const TARGET_SCAN_RANGE = 40;      // Z / R bu mesafeye kadar olan mobları tarar
+const CHASE_STOP_MELEE = 1.8;      // savaşçı mobun yanına kadar gider
+// Yakındaki canlı mobları uzaklığa göre sıralar. cycle=true ise Z'ye tekrar basınca sıradakine geçer.
+function selectNearestMob(p, cycle) {
+  const list = [];
+  for (const m of mobs) {
+    if (!m.alive || m.map !== p.map) continue;
+    const d = dist(p, m);
+    if (d <= TARGET_SCAN_RANGE) list.push({ m, d });
+  }
+  if (!list.length) { p.targetId = null; log(p, 'Yakında hedef yok.', '#ffb4a8'); return null; }
+  list.sort((a, b) => a.d - b.d);
+  let pick = list[0].m;
+  if (cycle) {
+    const cur = list.findIndex((x) => x.m.id === p.targetId);
+    if (cur !== -1) pick = list[(cur + 1) % list.length].m;
+  }
+  p.targetId = pick.id;
+  return pick;
+}
+
 function killMob(m, killer, now) {
   m.alive = false;
   m.respawnAt = now + (m.kind === 'boss' ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS);
@@ -912,7 +934,7 @@ function killMob(m, killer, now) {
 function killPlayer(p, now) {
   p.dead = true;
   p.respawnAt = now + PLAYER_RESPAWN_MS;
-  p.dx = 0; p.dz = 0; p.targetId = null;
+  p.dx = 0; p.dz = 0; p.targetId = null; p.chase = false;
   log(p, 'Öldün! Birazdan başlangıç noktasında doğacaksın.');
 }
 
@@ -1198,6 +1220,12 @@ wss.on('connection', (ws) => {
       else if (m.t === 'partyDecline') partyDecline(p, Number(m.from));
       else if (m.t === 'partyLeave') partyRemove(p);
       else if (m.t === 'partyKick') partyKick(p, Number(m.id));
+      else if (m.t === 'targetNearest' && !p.dead) { p.chase = false; selectNearestMob(p, true); }
+      else if (m.t === 'chase' && !p.dead) {
+        let mob = p.targetId !== null ? mobs[p.targetId] : null;
+        if (!mob || !mob.alive || mob.map !== p.map) mob = selectNearestMob(p, false);
+        p.chase = !!mob;
+      }
       else if (m.t === 'target') { const mob=mobs[m.id]; p.targetId=(mob&&mob.alive&&!p.dead&&mob.map===p.map)?mob.id:null; }
     } catch (e) { console.error('WS mesaj hatası:',e.message); }
   });
@@ -1221,6 +1249,16 @@ setInterval(() => {
     }
     p.mana = Math.min(p.maxMana, p.mana + 1.5 * dt);
     let moveDx = p.dx, moveDz = p.dz, moveSpeed = SPEED;
+    if (p.chase) {   // R: hedefe koş (düz vuruş aşağıdaki oto-saldırıyla otomatik gelir)
+      const cm = p.targetId !== null ? mobs[p.targetId] : null;
+      if (!cm || !cm.alive || cm.map !== p.map || p.dx || p.dz) p.chase = false;   // hedef öldü / elle hareket edildi
+      else {
+        const d = dist(p, cm), stop = p.classType === 'archer' ? ARCHER_RANGE - 1 : CHASE_STOP_MELEE;
+        if (d > 0.001) { p.faceDx = (cm.x - p.x) / d; p.faceDz = (cm.z - p.z) / d; }
+        if (d > stop) { moveDx = p.faceDx; moveDz = p.faceDz; moveSpeed = Math.min(SPEED, (d - stop) / dt); }
+        else { moveDx = 0; moveDz = 0; }
+      }
+    }
     if (now < p.dashUntil) {
       const progress = Math.max(0, Math.min(1, (now-p.dashStart)/DASH_DURATION_MS));
       moveDx = p.dashDx; moveDz = p.dashDz;
