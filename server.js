@@ -907,6 +907,7 @@ function initMob(m) {
   m.hp = m.maxHp;
   m.x = x; m.z = z; m.tx = x; m.tz = z;
   m.alive = true;
+  m.damageBy = Object.create(null);
   m.nextWander = 0;
   m.lastAttack = 0;
 }
@@ -925,7 +926,7 @@ for (let i = 0; i < MOB_COUNT; i++) { const m = { id: MOB_COUNT + 1 + i, map: 'w
 function initBoss(m, now) {
   m.x = -35; m.z = -35; m.tx = -35; m.tz = -35;
   m.hp = m.maxHp = 15000; m.lvl = 50; m.name = 'Kadim Muhafız';
-  m.alive = true; m.lastAttack = 0; m.angle = Math.PI;
+  m.alive = true; m.damageBy = Object.create(null); m.lastAttack = 0; m.angle = Math.PI;
   m.skill = null; m.nextSkillAt = now + BOSS_SKILL_COOLDOWN_MS;
   m.respawnAt = 0;
   for (const p of players.values()) if (p.map === 'winter') log(p, '⚠ Kadim Muhafız ortaya çıktı!');
@@ -972,21 +973,36 @@ function selectNearestMob(p, cycle) {
 
 function spawnLoot(m, killer, items, now) {
   if (!items.length) return;
-  lootDrops.push({ id: nextLootId++, map: m.map, x: m.x, z: m.z, items, expiresAt: now + LOOT_LIFETIME_MS });
+  const ranked = Object.entries(m.damageBy || {}).sort((a,b) => b[1]-a[1]);
+  const top = ranked.length ? players.get(Number(ranked[0][0])) : null;
+  const owner = top && top.map === m.map ? top : killer;
+  const party = partyOf(owner);
+  let eligible = [owner];
+  if (party) {
+    eligible = party.members.map(id => players.get(id)).filter(q => q && q.map === m.map && !q.dead && (q.id === owner.id || dist(q,m) <= PARTY_SHARE_RANGE));
+    if (!eligible.includes(owner)) eligible.unshift(owner);
+  }
+  // Sırayla dağıtımı yalnızca bu sandığı görmeye yetkili grup üyeleri arasında yap.
+  // Uygun üye sayısı party.members sayısından farklı olabileceği için sayaç eligible listesine göre döner.
+  const start = party ? (Number(party.rr) || 0) % eligible.length : 0;
+  const itemOwners = items.map((_, index) => eligible[(start + index) % eligible.length].id);
+  if (party) party.rr = (start + items.length) % eligible.length;
+  lootDrops.push({ id: nextLootId++, map: m.map, x: m.x, z: m.z, items, itemOwners, allowedIds: eligible.map(q=>q.id), ownerId: owner.id, expiresAt: now + LOOT_LIFETIME_MS });
 }
 function openLoot(p, id) {
   const d = lootDrops.find(x => x.id === Number(id) && x.map === p.map);
-  if (!d || Math.hypot(p.x-d.x,p.z-d.z) > 4.5) return log(p, 'Sandığa yaklaşmalısın.', '#ff8888');
-  sendTo(p, { t:'lootOpen', id:d.id, items:d.items.map((it,index)=>it?({index,name:it.name,rarity:it.rarity,qty:it.qty||1,plus:it.plus||0}):null).filter(Boolean) });
+  if (!d || !d.allowedIds.includes(p.id)) return;
+  if (Math.hypot(p.x-d.x,p.z-d.z) > 4.5) return log(p, 'Sandığa yaklaşmalısın.', '#ff8888');
+  sendTo(p, { t:'lootOpen', id:d.id, items:d.items.map((it,index)=>it && d.itemOwners[index] === p.id ? ({index,name:it.name,rarity:it.rarity,qty:it.qty||1,plus:it.plus||0}) : null).filter(Boolean) });
 }
 function takeLoot(p, id, index) {
   const d = lootDrops.find(x => x.id === Number(id) && x.map === p.map);
-  if (!d || Math.hypot(p.x-d.x,p.z-d.z) > 4.5 || !Number.isInteger(index) || !d.items[index]) return;
+  if (!d || !d.allowedIds.includes(p.id) || !Number.isInteger(index) || d.itemOwners[index] !== p.id || Math.hypot(p.x-d.x,p.z-d.z) > 4.5 || !d.items[index]) return;
   const item = d.items[index];
   const got = giveItem(p, item);
   if (got > 0) d.items[index] = null;
   if (d.items.every(x => !x)) lootDrops.splice(lootDrops.indexOf(d),1);
-  else sendTo(p,{t:'lootUpdate',id:d.id,items:d.items.map((it,i)=>it?({index:i,name:it.name,rarity:it.rarity,qty:it.qty||1,plus:it.plus||0}):null).filter(Boolean)});
+  else sendTo(p,{t:'lootUpdate',id:d.id,items:d.items.map((it,i)=>it && d.itemOwners[i] === p.id ? ({index:i,name:it.name,rarity:it.rarity,qty:it.qty||1,plus:it.plus||0}) : null).filter(Boolean)});
 }
 function killMob(m, killer, now) {
   m.alive = false;
@@ -1055,6 +1071,7 @@ function useSkill(p, n, now) {
     const multiplier = p.classType === 'archer' ? 2.2 : 2.5;
     const dmg = Math.round((8 + p.lvl * 2 + randInt(0, 6) + p.bonus.atk) * multiplier);
     m.hp -= dmg;
+    m.damageBy ||= Object.create(null); m.damageBy[p.id] = (m.damageBy[p.id] || 0) + dmg;
     hits.push({ key: 'm' + m.id, text: dmg + '!', kind: 'crit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'powerArrow' : null });
     if (m.hp <= 0) killMob(m, p, now);
     sendTo(p, { t:'ammo', arrows:p.arrows });
@@ -1245,8 +1262,15 @@ function createFarmBot() {
   return bot;
 }
 
+const BOT_CHAT_LINES = ['Uff ne item çıktı be!', 'Gelin lan, hepinizi kesicem 😎', 'Adam olun olum!', 'KS atma bilader, 1 saattir burdayım, slot benim!', 'KankaBot iş başında 🤖', 'Bu drop benim hakkımdı yalnız 😤', 'Biraz da bana item düşsün be!', 'Yaklaşmayın, farm yapıyorum!'];
 function updateFarmBot(bot, now) {
   if (!bot || bot.dead || !AI_BOT_ENABLED) return;
+  if (now >= (bot.nextChatAt || 0)) {
+    bot.nextChatAt = now + 25000 + Math.random()*45000;
+    const text = BOT_CHAT_LINES[Math.floor(Math.random()*BOT_CHAT_LINES.length)];
+    const msg = {t:'chat', ch:'map', from:bot.name, text};
+    for (const q of players.values()) if (!q.isBot && q.map===bot.map) sendTo(q,msg);
+  }
   if (now >= (bot.nextGearTick || 0)) { bot.nextGearTick = now + 2500; botMaintain(bot); }
   const current = bot.targetId !== null ? mobs[bot.targetId] : null;
   if (!current || !current.alive || current.map !== bot.map || now >= bot.nextBotDecision) {
@@ -1407,8 +1431,13 @@ setInterval(() => {
   for (let i=lootDrops.length-1;i>=0;i--) {
     const d=lootDrops[i];
     if (now >= d.expiresAt) { lootDrops.splice(i,1); continue; }
-    const petOwner=[...players.values()].find(p=>!p.dead && p.map===d.map && p.equip.fairy && Math.hypot(p.x-d.x,p.z-d.z)<=5);
-    if (petOwner) { for (const it of d.items) if (it) giveItem(petOwner,it); lootDrops.splice(i,1); }
+    const petOwner=[...players.values()].find(p=>!p.dead && p.map===d.map && p.equip.fairy && d.allowedIds.includes(p.id) && Math.hypot(p.x-d.x,p.z-d.z)<=5);
+    const botOwner=players.get(AI_BOT_ID);
+    const autoOwner=petOwner || (botOwner && !botOwner.dead && botOwner.map===d.map && d.allowedIds.includes(botOwner.id) && Math.hypot(botOwner.x-d.x,botOwner.z-d.z)<=4.5 ? botOwner : null);
+    if (autoOwner) {
+      for (let j=0;j<d.items.length;j++) if (d.items[j] && d.itemOwners[j]===autoOwner.id) { giveItem(autoOwner,d.items[j]); d.items[j]=null; }
+      if (d.items.every(it=>!it)) lootDrops.splice(i,1);
+    }
   }
   // Oyuncular
   for (const p of players.values()) {
@@ -1447,6 +1476,7 @@ setInterval(() => {
         if (p.classType === 'archer' && p.arrows <= 0) { log(p,'Okun kalmadı.'); p.targetId = null; continue; }
         if (p.classType === 'archer') p.arrows--;
         m.hp -= dmg;
+        m.damageBy ||= Object.create(null); m.damageBy[p.id] = (m.damageBy[p.id] || 0) + dmg;
         hits.push({ key: 'm' + m.id, text: String(dmg), kind: 'hit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'arrow' : null });
         if (m.hp <= 0) killMob(m, p, now);
       }
@@ -1561,7 +1591,7 @@ setInterval(() => {
   // Durumu herkese yolla
   if (!globalThis.__lastPersist || now - globalThis.__lastPersist >= 1000) { for (const p of players.values()) persistPlayer(p, false); if (players.size) saveDatabase(); globalThis.__lastPersist = now; }
   const hitMap = (h) => { const id = Number(String(h.key).slice(1)); if (h.key[0] === 'm') return mobs[id] && mobs[id].map; const pl = players.get(id); return pl && pl.map; };
-  const buildState = (mapId) => JSON.stringify({
+  const buildState = (mapId, viewerId = null) => JSON.stringify({
     t: 'state', map: mapId,
     players: [...players.values()].filter((p) => p.map === mapId).map((p) => ({
       id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, party: p.partyId || 0, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
@@ -1575,7 +1605,7 @@ setInterval(() => {
       weapType: [p.equip.weaponL ? p.equip.weaponL.type : null, p.equip.weaponR ? p.equip.weaponR.type : null],
       armor: { chest:p.equip.chest ? p.equip.chest.rarity : -1, arms:p.equip.arms ? p.equip.arms.rarity : -1, legs:p.equip.legs ? p.equip.legs.rarity : -1, feet:p.equip.feet ? p.equip.feet.rarity : -1 },
     })),
-    loot: lootDrops.filter(d=>d.map===mapId).map(d=>({id:d.id,x:d.x,z:d.z,expiresAt:d.expiresAt})),
+    loot: lootDrops.filter(d=>d.map===mapId && viewerId !== null && d.allowedIds.includes(viewerId)).map(d=>({id:d.id,x:d.x,z:d.z,expiresAt:d.expiresAt})),
     mobs: mobs.filter((m) => m.map === mapId).map((m) => ({
       id: m.id, kind: m.kind, x: m.x, z: m.z, hp: Math.max(0, Math.round(m.hp)),
       maxHp: m.maxHp, lvl: m.lvl, name: m.name, alive: m.alive, angle: m.angle || 0,
@@ -1588,7 +1618,7 @@ setInterval(() => {
   for (const c of wss.clients) {
     if (c.readyState !== 1) continue;
     const pl = c.playerId ? players.get(c.playerId) : null;
-    c.send(stateMsgs[pl ? pl.map : 'main']);
+    c.send(pl ? buildState(pl.map, pl.id) : stateMsgs.main);
   }
   hits = [];
 }, TICK_MS);
