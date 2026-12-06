@@ -53,7 +53,7 @@
   .auth-card button.secondary { background:#263442; border-color:#60758b; }
   .char-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px; margin:7px 0; border:1px solid #4d5965; border-radius:8px; background:#111820; }
   #authMsg { min-height:20px; color:#ffb4a8; font-size:13px; }
-  #tooltip { position: fixed; display: none; z-index: 30; background: rgba(10,10,14,.97); border: 1px solid #888; border-radius: 6px;
+  #tooltip { position: fixed; display: none; z-index: 200; background: rgba(10,10,14,.97); border: 1px solid #888; border-radius: 6px;
              padding: 8px 10px; font-size: 12px; pointer-events: none; max-width: 220px; color: #fff; line-height: 1.5; }
   #upgradeOverlay { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.68); color:#fff; }
   .upgrade-card { width:min(440px,calc(100vw - 30px)); padding:20px; border:2px solid #9b7942; border-radius:14px; background:linear-gradient(145deg,#25221d,#10151b); box-shadow:0 18px 70px #000b; }
@@ -94,19 +94,15 @@
   #playerTargetBox { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:32; display:none; min-width:210px; padding:9px 13px; border:1px solid #a78949; border-radius:9px; background:rgba(12,17,23,.92); color:#fff; text-align:center; box-shadow:0 8px 24px #0009; }
   #playerTargetBox .pt-sub { color:#c6cbd2; font-size:12px; margin-top:3px; }
   #playerTargetBox button { margin-left:9px; padding:4px 9px; border:1px solid #79b9d6; border-radius:6px; background:#18384a; color:#dff6ff; cursor:pointer; }
-  #inspectOverlay { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; padding:14px; background:#000b; }
-  #inspectCard { width:min(620px,96vw); max-height:88vh; overflow:auto; padding:16px; border:1px solid #a78949; border-radius:12px; background:linear-gradient(145deg,#202a34,#111820); color:#f4f0e7; box-shadow:0 18px 55px #000c; }
-  #inspectHead { display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid #53606a; padding-bottom:10px; margin-bottom:12px; }
-  #inspectHead h3 { margin:0; color:#ffdc91; }
-  #inspectClose { border:1px solid #65717c; border-radius:6px; background:#303943; color:#fff; padding:6px 10px; cursor:pointer; }
-  .inspect-meta { color:#b9c6d3; font-size:12px; margin-top:4px; }
-  .inspect-section { margin:12px 0 6px; color:#ffdc91; font-weight:bold; }
-  .inspect-equip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-  .inspect-bag { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
-  .inspect-item { min-height:45px; padding:7px 6px; border:1px solid #53606a; border-radius:7px; background:#18222b; font-size:11px; overflow-wrap:anywhere; }
-  .inspect-item b { display:block; color:#fff; font-size:12px; margin-bottom:3px; }
-  .inspect-empty { color:#78838d; opacity:.8; }
-  @media(max-width:520px){ .inspect-equip{grid-template-columns:repeat(2,minmax(0,1fr));}.inspect-bag{grid-template-columns:repeat(4,minmax(0,1fr));} }
+  #inspectOverlay { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; padding:14px; background:#0009; }
+  #inspectCard { width:296px; max-width:96vw; max-height:92vh; overflow:auto; box-sizing:content-box; padding:10px; border:2px solid #666; border-radius:10px; background:rgba(25,25,30,.97); color:#fff; font-size:13px; box-shadow:0 18px 55px #000c; }
+  #inspectHead { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px; }
+  #inspectHead h3 { margin:0; font-size:15px; color:#ffdc91; }
+  #inspectClose { cursor:pointer; padding:0 6px; border:0; background:none; color:#fff; font-size:15px; }
+  .inspect-meta { color:#b9c6d3; font-size:12px; margin-top:3px; line-height:1.5; }
+  #inspectEqGrid { display:grid; grid-template-columns:repeat(3,46px); grid-auto-rows:46px; gap:4px; }
+  #inspectBagGrid { display:grid; grid-template-columns:repeat(6,46px); grid-auto-rows:46px; gap:4px; margin-top:6px; }
+  #inspectStats { flex:1; font-size:12px; line-height:1.75; }
 
 </style>
 </head>
@@ -130,7 +126,12 @@
   <div class="inv-title">Çanta (24)</div>
   <div id="bagGrid"></div>
 </div>
-<div id="inspectOverlay"><div id="inspectCard"><div id="inspectHead"><div><h3 id="inspectName">Oyuncu</h3><div class="inspect-meta" id="inspectMeta"></div></div><button id="inspectClose" type="button">Kapat ✕</button></div><div class="inspect-section">Giydiği Eşyalar</div><div class="inspect-equip" id="inspectEquip"></div><div class="inspect-section">Çanta Envanteri</div><div class="inspect-bag" id="inspectBag"></div></div></div>
+<div id="inspectOverlay"><div id="inspectCard">
+  <div id="inspectHead"><div><h3 id="inspectName">Oyuncu</h3><div class="inspect-meta" id="inspectMeta"></div></div><button id="inspectClose" type="button">✕</button></div>
+  <div class="inv-top"><div id="inspectEqGrid"></div><div id="inspectStats"></div></div>
+  <div class="inv-title">Çanta (24)</div>
+  <div id="inspectBagGrid"></div>
+</div></div>
 <div id="tooltip"></div>
 <div id="shopOverlay"><div class="shop-card"><div class="shop-head"><h2>🧙 SUNDRIEST</h2><span id="shopCoins">💰 0</span></div><div style="color:#b9b2a3;font-size:12px;margin-bottom:8px">İhtiyacın olan malzemeleri buradan satın alabilirsin.</div><div id="shopItems"></div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="shop-close" id="shopClose">Kapat</button></div></div></div>
 <div id="upgradeOverlay"><div class="upgrade-card"><h2>⚒ ANVIL ⚒</h2><div class="sub">Eşyanı seç, scroll kullan ve şansını dene.</div><label>Yükseltilecek eşya</label><select id="upgradeItem"></select><label>Upgrade Scroll</label><select id="upgradeScroll"></select><label>Koruma Tılsımı (isteğe bağlı)</label><select id="upgradeCharm"></select><div id="upgradeChance">Başarı oranı: --</div><div id="upgradeWarning">Koruma Tılsımı seçmezsen başarısızlıkta eşya tamamen yanar. Tılsım seçersen başarısızlıkta eşya korunur; tılsım tüketilir.</div><div class="upgrade-actions"><button id="upgradeClose" style="background:#303943;border-color:#66717d">Kapat</button><button id="upgradeDo">YÜKSELT</button></div></div></div>
@@ -1832,7 +1833,7 @@ function itemTip(it, kind) {
   if (it.type === 'protectionCharm') h += `<div class="dim">Upgrade başarısız olursa itemin yanmasını önler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   h += kind === 'bag'
     ? (['hpPotion','mpPotion'].includes(it.type) ? `<div class="dim" style="margin-top:4px">Kısayol: ${it.type === 'hpPotion' ? '2' : '3'} · Sağ tık: sat (${it.price} coin)</div>` : `<div class="dim" style="margin-top:4px">Çift tık: tak · Sağ tık: sat (${it.price} coin)</div>`) + `<div class="dim">Çantadaki itemin bonusları, itemi taktığında karakter statlarına eklenir.</div>`
-    : `<div class="dim" style="margin-top:4px">Çift tık: çıkar</div>`;
+    : kind === 'inspect' ? '' : `<div class="dim" style="margin-top:4px">Çift tık: çıkar</div>`;
   return h;
 }
 const getItem = (kind, key) => (kind === 'bag' ? inv.bag[key] : inv.equip[key]);
@@ -1968,26 +1969,58 @@ function showPlayerTarget(player) {
   $('playerTargetBox').style.display = 'block';
   $('targetBox').style.display = 'none';
 }
+// Oyuncu inceleme penceresi: kendi envanterinle aynı ızgara; eşyanın üstüne gelince detay görünür.
+let inspectOpen = false, inspectData = null, inspectTimer = null;
+const inspEqEls = {}, inspBagEls = [];
+function wireInspectSlot(el, getIt) {
+  el.addEventListener('mouseenter', () => { const it = getIt(); if (it) { tip.innerHTML = itemTip(it, 'inspect'); tip.style.display = 'block'; } });
+  el.addEventListener('mousemove', (e) => { tip.style.left = Math.min(e.clientX + 14, innerWidth - 240) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+  el.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  // Telefon / dokunmatik: dokununca bilgi göster
+  el.addEventListener('click', (e) => { const it = getIt(); if (!it) { tip.style.display = 'none'; return; } tip.innerHTML = itemTip(it, 'inspect'); tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 14, innerWidth - 240) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+}
+EQ_LAYOUT.forEach((key) => {
+  const d = document.createElement('div');
+  if (key) { d.className = 'islot'; inspEqEls[key] = d; wireInspectSlot(d, () => inspectData && inspectData.equip && inspectData.equip[key]); }
+  $('inspectEqGrid').appendChild(d);
+});
+for (let i = 0; i < BAG_SIZE; i++) {
+  const d = document.createElement('div');
+  d.className = 'islot'; inspBagEls.push(d); wireInspectSlot(d, () => inspectData && inspectData.bag && inspectData.bag[i]);
+  $('inspectBagGrid').appendChild(d);
+}
 function renderPlayerInspect(player) {
-  const slots = {weaponL:'Sol El',weaponR:'Sağ El',head:'Kafa',arms:'Kol',chest:'Göğüslük',legs:'Donluk',feet:'Ayaklık',ring1:'Yüzük 1',ring2:'Yüzük 2',earring1:'Küpe 1',earring2:'Küpe 2',necklace:'Kolye',belt:'Kemer'};
-  const itemHtml = (item, label) => {
-    if (!item) return `<div class="inspect-item inspect-empty"><b>${escapeInspectText(label)}</b>Boş</div>`;
-    const plus = Number(item.plus) > 0 ? ` +${Number(item.plus)}` : '';
-    const qty = Number(item.qty) > 1 ? ` ×${Number(item.qty)}` : '';
-    const rarity = ['Common','Uncommon','Rare','Legend'][Number(item.rarity)] || 'Eşya';
-    return `<div class="inspect-item"><b>${escapeInspectText(label)}</b>${escapeInspectText(item.name || item.type)}${plus}${qty}<div class="inspect-meta">${escapeInspectText(rarity)} · ATK ${Number(item.atk)||0} · DEF ${Number(item.def)||0}</div></div>`;
-  };
+  if (!inspectOpen) return;
+  inspectData = player;
   $('inspectName').textContent = player.name || 'Oyuncu';
-  $('inspectMeta').textContent = `${player.classType === 'archer' ? 'Okçu' : 'Savaşçı'} · Lv ${player.lvl} · ${player.map === 'winter' ? 'Kış Toprakları' : 'Başlangıç Bölgesi'} · HP ${player.hp}/${player.maxHp}`;
-  $('inspectEquip').innerHTML = Object.entries(slots).map(([slot,label]) => itemHtml(player.equip?.[slot],label)).join('');
-  $('inspectBag').innerHTML = (player.bag || []).map((item,i) => itemHtml(item,`Çanta ${i+1}`)).join('');
+  $('inspectMeta').innerHTML = `${player.classType === 'archer' ? 'Okçu' : 'Savaşçı'} · Lv ${player.lvl} · ${player.map === 'winter' ? 'Kış Toprakları' : 'Başlangıç Bölgesi'}<br>❤️ ${player.hp}/${player.maxHp} · 💧 ${player.mana}/${player.maxMana} · 💰 ${Number(player.coins)||0}`;
+  for (const k of Object.keys(inspEqEls)) paintSlot(inspEqEls[k], player.equip?.[k], SLOT_LABEL[k]);
+  inspBagEls.forEach((el, i) => paintSlot(el, player.bag?.[i], ''));
+  const b = player.bonus || { atk: 0, def: 0, hp: 0, mp: 0 };
+  const red = Math.round(100 - 3000 / (30 + b.def));
+  $('inspectStats').innerHTML =
+    `<div>⚔️ Saldırı <b>+${b.atk}</b></div>` +
+    `<div>🛡️ Savunma <b>${b.def}</b><br><span class="dim">(−%${red} hasar)</span></div>` +
+    `<div>❤️ Ek Can <b>+${b.hp}</b></div><div>💧 Ek Mana <b>+${b.mp}</b></div>`;
   $('inspectOverlay').style.display = 'flex';
 }
-$('playerInspectBtn').addEventListener('click', () => {
+function requestInspect() {
   if (selectedPlayerId !== null && ws.readyState === 1) ws.send(JSON.stringify({t:'inspect',id:selectedPlayerId}));
+}
+function closeInspect() {
+  inspectOpen = false; inspectData = null;
+  clearInterval(inspectTimer); inspectTimer = null;
+  tip.style.display = 'none';
+  $('inspectOverlay').style.display = 'none';
+}
+$('playerInspectBtn').addEventListener('click', () => {
+  inspectOpen = true;
+  requestInspect();
+  clearInterval(inspectTimer);
+  inspectTimer = setInterval(requestInspect, 2000);   // açıkken eşyalar canlı güncellenir (bot upgrade vs.)
 });
-$('inspectClose').addEventListener('click', () => { $('inspectOverlay').style.display='none'; });
-$('inspectOverlay').addEventListener('mousedown', e => { if (e.target === $('inspectOverlay')) $('inspectOverlay').style.display='none'; });
+$('inspectClose').addEventListener('click', closeInspect);
+$('inspectOverlay').addEventListener('mousedown', e => { if (e.target === $('inspectOverlay')) closeInspect(); });
 
 // ---------- Hesap / karakter ekranı ----------
 let selectedClass = 'warrior';
