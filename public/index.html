@@ -75,7 +75,7 @@
   .shop-row small { display:block; color:#aeb7c1; margin-top:3px; }
   .shop-row button,.shop-close { border:1px solid #b18d4c; border-radius:6px; padding:8px 12px; background:#6d5122; color:#fff; cursor:pointer; white-space:nowrap; }
   .shop-row button:disabled { opacity:.4; cursor:not-allowed; }
-  #gmDock { position:fixed; left:10px; top:50%; transform:translateY(-50%); z-index:40; }
+  #gmDock { position:fixed; left:10px; top:50%; transform:translateY(-50%); z-index:40; display:none; }
   #gmToggle { border:1px solid #9b854b; background:linear-gradient(135deg,#3b3020,#171b20); color:#ffd36b; border-radius:8px; padding:12px 10px; cursor:pointer; font-weight:bold; box-shadow:0 4px 18px #0008; }
   #gmPanel { display:none; width:270px; margin-top:7px; padding:12px; border:1px solid #8e7540; border-radius:9px; background:rgba(15,19,24,.97); color:#fff; box-shadow:0 8px 28px #000b; }
   #gmPanel.open { display:block; }
@@ -143,7 +143,7 @@
 <div id="dead" class="panel">ÖLDÜN</div>
 <div id="stats" class="panel">...</div>
 <div id="log" class="panel"></div>
-<div id="gmDock"><button id="gmToggle" type="button">⌘ GM</button><div id="gmPanel"><b>GM Konsolu</b><small>/c Nick itemadı upgrade(+) adet<br>Örnek: /c Orc raptor 8 1<br>Okçu arbaleti: /c Orc arbalet 0 1<br>Stack eşyalar: /c Orc HP Potu 0 50<br>Gold ekle: /g Orc 50000</small><input id="gmCommand" autocomplete="off" spellcheck="false" placeholder="/c Orc raptor 8 1"><button id="gmSend" type="button">Komutu Gönder</button></div></div>
+<div id="gmDock"><button id="gmToggle" type="button">⌘ GM</button><div id="gmPanel"><b>GM Konsolu</b><small>Nick = çevrimiçi herhangi bir oyuncu<br>/c Nick itemadı upgrade(+) adet<br>Örnek: /c Orc raptor 8 1<br>Okçu arbaleti: /c Orc arbalet 0 1<br>Stack eşyalar: /c Orc HP Potu 0 50<br>Gold gönder: /g Orc 50000<br>Çevrimiçi listesi: /list</small><input id="gmCommand" autocomplete="off" spellcheck="false" placeholder="/c Orc raptor 8 1"><button id="gmSend" type="button">Komutu Gönder</button></div></div>
 <div id="skillbar">
   <div class="slot" id="slot1"><span class="key">1</span>⚔️<span class="sub">15 MP</span><div class="cd"></div><span class="cdText"></span></div>
   <div class="slot" id="slot2"><span class="key">2</span>❤️<span class="sub" id="cnt2">0</span><div class="cd"></div><span class="cdText"></span></div>
@@ -2115,7 +2115,7 @@ ws.onmessage = (ev) => {
     else if (m.mode === 'characters') showCharacters(m);
     else if (m.mode === 'error') authMessage(m.message);
   } else if (m.t === 'welcome') {
-    myId = m.id; addChat({ ch: 'sys', text: 'Enter: yaz · Tab: kanal değiştir · /w Nick mesaj: fısıltı · /p party · /m harita · /g genel' }); $('authScreen').style.display='none'; partyState = { leader: null, members: [] }; renderParty(); hideInvite();
+    myId = m.id; $('gmDock').style.display = m.gm ? 'block' : 'none'; addChat({ ch: 'sys', text: 'Enter: yaz · Tab: kanal değiştir · /w Nick mesaj: fısıltı · /p party · /m harita · /g genel' }); $('authScreen').style.display='none'; partyState = { leader: null, members: [] }; renderParty(); hideInvite();
   } else if (m.t === 'inv') {
     inv = m; renderInv();
   } else if (m.t === 'inspect') {
