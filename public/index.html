@@ -6,8 +6,8 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: sans-serif; user-select: none; }
   .panel { position: fixed; color: #fff; font-size: 14px; text-shadow: 0 0 3px #000; }
-  #help { display:none; }
-  #fpsMeter { position: fixed; top: 42px; right: 10px; z-index: 30; min-width: 118px;
+  #help { left: 10px; bottom: 140px; max-width: 380px; font-size: 12px; line-height: 1.4; opacity: .85; }
+  #fpsMeter { position: fixed; top: 10px; right: 10px; z-index: 30; min-width: 118px;
     padding: 7px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 7px;
     background: rgba(8,16,10,.78); color: #b9f6c5; font:  bold 12px/1.45 monospace;
     box-shadow: 0 2px 10px rgba(0,0,0,.28); pointer-events: none; }
@@ -16,7 +16,8 @@
   .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; }
   .bar .fill.hp { background: #c0392b; } .bar .fill.mp { background: #2d7be5; } .bar .fill.xp { background: #b8962e; }
   .bar span { position: relative; font-size: 11px; line-height: 16px; padding-left: 6px; }
-  #log { left: calc(20px + clamp(210px, 32vw, 340px)); bottom: 10px; width: clamp(210px, 32vw, 340px); height: 195px; box-sizing:border-box; padding:8px; font-size:12px; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; border:2px solid rgba(167,137,73,.75); border-radius:10px; background:rgba(8,14,20,.55); box-shadow:0 4px 16px #0009; }
+  #log { left: 10px; bottom: 10px; width: 380px; height: 120px; font-size: 13px; overflow: hidden;
+         display: flex; flex-direction: column; justify-content: flex-end; }
   #targetBox { top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.5);
                padding: 6px 14px; border-radius: 6px; display: none; text-align: center; }
   #dead { top: 40%; left: 50%; transform: translate(-50%,-50%); font-size: 40px; color: #ff4d4d; display: none; }
@@ -39,18 +40,6 @@
   #eqGrid { display: grid; grid-template-columns: repeat(3, 46px); grid-auto-rows: 46px; gap: 4px; }
   #bagGrid { display: grid; grid-template-columns: repeat(6, 46px); grid-auto-rows: 46px; gap: 4px; margin-top: 6px; }
   .inv-title { margin-top: 10px; font-size: 12px; color: #bbb; }
-  #bagTools { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; }
-  #bagTools .inv-title { margin:0; }
-  #sellDrop { min-width:104px; box-sizing:border-box; padding:8px 12px; text-align:center; border:2px dashed #bd5555; border-radius:7px; color:#ffb0a8; background:rgba(110,25,25,.22); font-weight:800; letter-spacing:1px; transition:.15s; }
-  #sellDrop.drag-over { border-color:#ffcf70; color:#ffe09a; background:rgba(130,90,20,.4); transform:scale(1.04); }
-  #sellDrop small { display:block; margin-top:2px; font-size:9px; font-weight:normal; letter-spacing:0; color:#c9a4a0; }
-  #sellConfirm { position:fixed; inset:0; z-index:80; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.68); color:#fff; }
-  #sellConfirm .sell-card { width:min(290px,calc(100vw - 36px)); padding:16px; text-align:center; border:2px solid #a78949; border-radius:11px; background:linear-gradient(145deg,#29251f,#111820); box-shadow:0 14px 45px #000b; }
-  #sellConfirmName { margin:9px 0 5px; color:#ffd36b; font-weight:bold; }
-  #sellConfirmPrice { color:#a9e6ad; font-size:12px; margin-bottom:14px; }
-  .sell-actions { display:flex; gap:8px; }
-  .sell-actions button { flex:1; padding:8px; border-radius:6px; border:1px solid #9b854b; color:#fff; background:#70501e; cursor:pointer; }
-  .sell-actions #sellCancel { background:#303943; border-color:#66717d; }
   .islot { position:relative; box-sizing: border-box; width: 46px; height: 46px; border: 2px solid #555; border-radius: 6px; background: #1b1b1f;
            display: flex; align-items: center; justify-content: center; font-size: 22px; }
   .islot .ph { font-size: 9px; color: #777; text-align: center; pointer-events: none; }
@@ -129,14 +118,10 @@
   #inspectBagGrid { display:grid; grid-template-columns:repeat(6,46px); grid-auto-rows:46px; gap:4px; margin-top:6px; }
   #inspectStats { flex:1; font-size:12px; line-height:1.75; }
 
-  #minimapBox { position:fixed; right:10px; bottom:10px; z-index:24; width:170px; border:2px solid #a78949; border-radius:10px; background:rgba(8,14,20,.82); box-shadow:0 4px 16px #0009; overflow:hidden; pointer-events:auto; }
-  #minimapHead { display:flex; align-items:center; justify-content:space-between; gap:5px; padding:3px 5px; background:rgba(0,0,0,.5); }
-  #minimapTitle { flex:1; min-width:0; font-size:11px; color:#ffdc91; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #minimapToggle { border:1px solid #8e7540; border-radius:4px; background:#252b30; color:#ffdc91; font-size:11px; padding:1px 6px; cursor:pointer; }
-  #minimapBox.collapsed #minimap { display:none; }
+  #minimapBox { position:fixed; right:10px; bottom:10px; z-index:24; width:170px; border:2px solid #a78949; border-radius:10px; background:rgba(8,14,20,.82); box-shadow:0 4px 16px #0009; overflow:hidden; pointer-events:none; }
+  #minimapTitle { font-size:11px; color:#ffdc91; text-align:center; padding:3px 0; background:rgba(0,0,0,.5); white-space:nowrap; }
   #minimap { display:block; width:170px; height:170px; }
-  #chatBox { position:fixed; left:10px; right:auto; bottom:10px; z-index:24; width:clamp(210px,32vw,340px); height:195px; display:flex; flex-direction:column; border:2px solid rgba(167,137,73,.75); border-radius:10px; background:rgba(8,14,20,.55); box-shadow:0 4px 16px #0009; overflow:hidden; }
-  #fpsToggle { position:fixed; top:10px; right:10px; z-index:31; width:25px; height:25px; border:1px solid rgba(167,137,73,.8); border-radius:6px; background:rgba(8,16,10,.85); color:#b9f6c5; cursor:pointer; }
+  #chatBox { position:fixed; right:194px; bottom:10px; z-index:24; width:clamp(220px,calc(100vw - 820px),340px); height:195px; display:flex; flex-direction:column; border:2px solid rgba(167,137,73,.75); border-radius:10px; background:rgba(8,14,20,.55); box-shadow:0 4px 16px #0009; overflow:hidden; }
   #chatLog { flex:1; overflow-y:auto; padding:6px 8px; font-size:12px; line-height:1.4; color:#fff; text-shadow:0 1px 2px #000; word-break:break-word; scrollbar-width:thin; user-select:text; }
   #chatLog .cl { margin:1px 0; }
   #chatLog .cn { cursor:pointer; }
@@ -145,20 +130,12 @@
   #chatChBtn { flex:none; min-width:58px; padding:0 6px; border:1px solid #a78949; border-radius:5px; background:#3a3020; color:#ffdc91; font-size:11px; cursor:pointer; }
   #chatInput { flex:1; min-width:0; box-sizing:border-box; padding:5px 7px; border:1px solid #596675; border-radius:5px; background:rgba(10,15,20,.85); color:#fff; font-size:12px; outline:none; }
   #chatInput:focus { border-color:#ffdc91; }
-
-#lootOverlay{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.58)}
-#lootCard{width:min(330px,calc(100vw - 28px));padding:14px;border:2px solid #b58b42;border-radius:10px;background:linear-gradient(145deg,#29251d,#10151b);color:#fff;box-shadow:0 12px 45px #000b}
-#lootCard h3{margin:0 0 10px;color:#ffd36b}#lootItems{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-.loot-item{min-height:54px;border:1px solid #79643d;border-radius:6px;background:#252b31;color:#fff;cursor:pointer;padding:5px;font-size:11px;overflow-wrap:anywhere}
-.loot-item:hover{border-color:#ffe08a;background:#514126}.loot-item.empty{opacity:.25;cursor:default}
-#lootClose{margin-top:10px;width:100%;padding:7px;background:#393f48;color:#fff;border:1px solid #78818d;border-radius:6px;cursor:pointer}
-#fairySlot{position:relative}
-
 </style>
 </head>
 <body>
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
-<button id="fpsToggle" type="button" title="FPS göstergesini aç/kapat" aria-label="FPS göstergesini aç/kapat">◉</button><div id="fpsMeter">FPS: --</div>
+<div id="fpsMeter">FPS: --<br>Çizim: --</div>
+<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık / Z: hedef seç (tekrar Z: sıradaki) · R: hedefe koş + vur · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç · H: bu yardımı gizle · M: mini harita · Enter: sohbet</div>
 <div id="targetBox" class="panel"></div>
 <div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button><button id="playerPartyBtn" type="button" title="Party'ye davet et" style="display:none">🤝 Party'ye Davet</button></div>
 <div id="partyPanel"></div>
@@ -175,10 +152,9 @@
 <div id="inv">
   <div class="inv-head"><b>Envanter</b><span>💰 <span id="invCoins">0</span></span><span class="x" id="invClose">✕</span></div>
   <div class="inv-top"><div id="eqGrid"></div><div id="eqStats"></div></div>
-  <div id="bagTools"><div class="inv-title">Çanta (24)</div><div id="sellDrop">SELL<small>Itemi buraya sürükle</small></div></div>
+  <div class="inv-title">Çanta (24)</div>
   <div id="bagGrid"></div>
 </div>
-<div id="sellConfirm"><div class="sell-card"><div style="font-size:22px">💰</div><div id="sellConfirmName"></div><div>İtemi satmak istiyor musun ?</div><div id="sellConfirmPrice"></div><div class="sell-actions"><button id="sellCancel" type="button">Hayır</button><button id="sellAccept" type="button">Evet</button></div></div></div>
 <div id="inspectOverlay"><div id="inspectCard">
   <div id="inspectHead"><div><h3 id="inspectName">Oyuncu</h3><div class="inspect-meta" id="inspectMeta"></div></div><button id="inspectClose" type="button">✕</button></div>
   <div class="inv-top"><div id="inspectEqGrid"></div><div id="inspectStats"></div></div>
@@ -186,12 +162,11 @@
   <div id="inspectBagGrid"></div>
 </div></div>
 <div id="tooltip"></div>
-<div id="lootOverlay"><div id="lootCard"><h3>📦 Sandık</h3><div style="font-size:11px;color:#c6c0b2;margin-bottom:9px">Almak istediğin eşyaya sol tıkla.</div><div id="lootItems"></div><button id="lootClose" type="button">Kapat</button></div></div>
 <div id="shopOverlay"><div class="shop-card"><div class="shop-head"><h2>🧙 SUNDRIEST</h2><span id="shopCoins">💰 0</span></div><div style="color:#b9b2a3;font-size:12px;margin-bottom:8px">İhtiyacın olan malzemeleri buradan satın alabilirsin.</div><div id="shopItems"></div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="shop-close" id="shopClose">Kapat</button></div></div></div>
 <div id="upgradeOverlay"><div class="upgrade-card"><h2>⚒ ANVIL ⚒</h2><div class="sub">Eşyanı seç, scroll kullan ve şansını dene.</div><label>Yükseltilecek eşya</label><select id="upgradeItem"></select><label>Upgrade Scroll</label><select id="upgradeScroll"></select><label>Koruma Tılsımı (isteğe bağlı)</label><select id="upgradeCharm"></select><div id="upgradeChance">Başarı oranı: --</div><div id="upgradeWarning">Koruma Tılsımı seçmezsen başarısızlıkta eşya tamamen yanar. Tılsım seçersen başarısızlıkta eşya korunur; tılsım tüketilir.</div><div class="upgrade-actions"><button id="upgradeClose" style="background:#303943;border-color:#66717d">Kapat</button><button id="upgradeDo">YÜKSELT</button></div></div></div>
 <div id="portalPanel"><h3>TELEPORT</h3><div class="sub">Gitmek istediğin haritaya çift tıkla</div><div id="portalList"></div><button id="portalClose">Kapat</button></div>
 <div id="mapBanner"></div>
-<div id="minimapBox"><div id="minimapHead"><div id="minimapTitle">Harita</div><button id="minimapToggle" type="button" title="Haritayı küçült">⌄</button></div><canvas id="minimap" width="170" height="170"></canvas></div>
+<div id="minimapBox"><div id="minimapTitle">Harita</div><canvas id="minimap" width="170" height="170"></canvas></div>
 <div id="chatBox"><div id="chatLog"></div><div id="chatBar"><button id="chatChBtn" type="button" title="Kanal değiştir (Tab)">Genel</button><input id="chatInput" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter: yaz · /w Nick mesaj"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -914,8 +889,6 @@ function mobColor(kind, lvl) {
 // ---------- Varlıklar (oyuncular + mob'lar) ----------
 const ents = new Map();   // 'p1' / 'm3' -> {...}
 const mobBodies = [];
-const lootMeshes = new Map();
-let activeLootId = null;
 let lastMobs = [], lastPlayers = [], selectedPlayerId = null;
 let myId = null, myState = null;
 
@@ -1854,13 +1827,13 @@ const RARITY = [
   { name: 'Rare', color: '#5aa9ff', hex: 0x4a90ff },
   { name: 'Legend', color: '#ffcc33', hex: 0xffc400 },
 ];
-const TYPE_ICON = { weapon: '🪓', raptor: '⚔️', bow: '🏹', crossbow: '🏹', head: '⛑️', arms: '🧤', chest: '🦺', legs: '👖', feet: '👢', ring: '💍', earring: '🧿', necklace: '📿', belt: '🔗', fairy:'🧚', upgradeScroll:'📜', protectionCharm:'🛡️', hpPotion:'❤️', mpPotion:'💧' };
-const TYPE_LABEL = { fairy:'Toplayıcı Peri', weapon: 'Silah', raptor: 'Raptor · Efsanevi Tırpan', bow: 'Yay', crossbow: 'Arbalet', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık', ring: 'Yüzük', earring: 'Küpe', necklace: 'Kolye', belt: 'Kemer', upgradeScroll:'Upgrade Scroll', protectionCharm:'Koruma Tılsımı', hpPotion:'HP Potu', mpPotion:'Mana Potu' };
+const TYPE_ICON = { weapon: '🪓', raptor: '⚔️', bow: '🏹', crossbow: '🏹', head: '⛑️', arms: '🧤', chest: '🦺', legs: '👖', feet: '👢', ring: '💍', earring: '🧿', necklace: '📿', belt: '🔗', upgradeScroll:'📜', protectionCharm:'🛡️', hpPotion:'❤️', mpPotion:'💧' };
+const TYPE_LABEL = { weapon: 'Silah', raptor: 'Raptor · Efsanevi Tırpan', bow: 'Yay', crossbow: 'Arbalet', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık', ring: 'Yüzük', earring: 'Küpe', necklace: 'Kolye', belt: 'Kemer', upgradeScroll:'Upgrade Scroll', protectionCharm:'Koruma Tılsımı', hpPotion:'HP Potu', mpPotion:'Mana Potu' };
 const SLOT_LABEL = {
   weaponL: 'Sol El', weaponR: 'Sağ El', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık',
-  ring1: 'Yüzük', ring2: 'Yüzük', earring1: 'Küpe', earring2: 'Küpe', necklace: 'Kolye', belt: 'Kemer', fairy:'Peri',
+  ring1: 'Yüzük', ring2: 'Yüzük', earring1: 'Küpe', earring2: 'Küpe', necklace: 'Kolye', belt: 'Kemer',
 };
-const EQ_LAYOUT = ['earring1', 'head', 'earring2', 'weaponL', 'necklace', 'weaponR', 'ring1', 'chest', 'ring2', 'arms', 'legs', 'belt', 'fairy', 'feet', null];
+const EQ_LAYOUT = ['earring1', 'head', 'earring2', 'weaponL', 'necklace', 'weaponR', 'ring1', 'chest', 'ring2', 'arms', 'legs', 'belt', null, 'feet', null];
 const BAG_SIZE = 24;
 let inv = { bag: Array(BAG_SIZE).fill(null), equip: {}, bonus: { atk: 0, def: 0, hp: 0, mp: 0 } };
 const eqEls = {}, bagEls = [];
@@ -1885,13 +1858,12 @@ function itemTip(it, kind) {
     const glowAt = Number(it.rarity) === 3 ? 6 : 8;
     h += `<div style="color:#9fe7ff">${plusLevel >= glowAt ? '✦ Silah parlaması aktif' : `Parlama: +${glowAt} seviyesinde açılır`}</div>`;
   }
-  if (it.type === 'fairy') h += `<div class="dim">Giyildiğinde sandıkları otomatik açar ve içindekileri toplar.</div>`;
   if (it.type === 'hpPotion') h += `<div class="dim">Kullan: 2 tuşu · Can yeniler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   if (it.type === 'mpPotion') h += `<div class="dim">Kullan: 3 tuşu · Mana yeniler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   if (it.type === 'upgradeScroll') h += `<div class="dim">Anvil'de silah ve zırh yükseltmek için kullanılır. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   if (it.type === 'protectionCharm') h += `<div class="dim">Upgrade başarısız olursa itemin yanmasını önler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   h += kind === 'bag'
-    ? (['hpPotion','mpPotion'].includes(it.type) ? `<div class="dim" style="margin-top:4px">Kısayol: ${it.type === 'hpPotion' ? '2' : '3'} · Satmak için SELL alanına sürükle</div>` : `<div class="dim" style="margin-top:4px">Çift tık: tak · Satmak için SELL alanına sürükle</div>`) + `<div class="dim">Çantadaki itemin bonusları, itemi taktığında karakter statlarına eklenir.</div>`
+    ? (['hpPotion','mpPotion'].includes(it.type) ? `<div class="dim" style="margin-top:4px">Kısayol: ${it.type === 'hpPotion' ? '2' : '3'} · Sağ tık: sat (${it.price} coin)</div>` : `<div class="dim" style="margin-top:4px">Çift tık: tak · Sağ tık: sat (${it.price} coin)</div>`) + `<div class="dim">Çantadaki itemin bonusları, itemi taktığında karakter statlarına eklenir.</div>`
     : kind === 'inspect' ? '' : `<div class="dim" style="margin-top:4px">Çift tık: çıkar</div>`;
   return h;
 }
@@ -1907,8 +1879,14 @@ function wireSlot(el, kind, key) {
     tip.style.display = 'none';
     ws.send(JSON.stringify(kind === 'bag' ? { t: 'equip', from: key } : { t: 'unequip', slot: key }));
   });
-  // Sağ tık artık satış yapmaz; satış yalnızca SELL alanına sürükleyerek yapılır.
-  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const it = getItem(kind, key);
+    if (kind !== 'bag' || !it) return;
+    if (it.rarity >= 2 && !confirm(`${it.name} (${RARITY[it.rarity].name}) satılsın mı? (+${it.price} coin)`)) return;
+    tip.style.display = 'none';
+    ws.send(JSON.stringify({ t: 'sell', from: key }));
+  });
   el.draggable = true;
   el.addEventListener('dragstart', (e) => {
     if (!getItem(kind, key)) { e.preventDefault(); return; }
@@ -1935,35 +1913,6 @@ for (let i = 0; i < BAG_SIZE; i++) {
   d.className = 'islot'; bagEls.push(d); wireSlot(d, 'bag', i);
   $('bagGrid').appendChild(d);
 }
-
-// SELL alanına bırakılan item için önce kullanıcı onayı alınır.
-let pendingSellIndex = null;
-const sellDrop = $('sellDrop');
-const sellConfirm = $('sellConfirm');
-sellDrop.addEventListener('dragover', (e) => { e.preventDefault(); sellDrop.classList.add('drag-over'); });
-sellDrop.addEventListener('dragleave', (e) => { if (!sellDrop.contains(e.relatedTarget)) sellDrop.classList.remove('drag-over'); });
-sellDrop.addEventListener('drop', (e) => {
-  e.preventDefault(); e.stopPropagation(); sellDrop.classList.remove('drag-over');
-  let src; try { src = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (err) { return; }
-  if (src.kind !== 'bag') return;
-  const idx = Number(src.key), it = inv.bag[idx];
-  if (!Number.isInteger(idx) || idx < 0 || idx >= BAG_SIZE || !it) return;
-  pendingSellIndex = idx;
-  const quantity = ['upgradeScroll','protectionCharm','hpPotion','mpPotion'].includes(it.type) ? Math.max(1, Number(it.qty) || 1) : 1;
-  $('sellConfirmName').textContent = `${it.name}${it.plus ? ' +' + it.plus : ''}${quantity > 1 ? ' x' + quantity : ''}`;
-  $('sellConfirmPrice').textContent = `Satış bedeli: ${Number(it.price || 0) * quantity} coin`;
-  tip.style.display = 'none';
-  sellConfirm.style.display = 'flex';
-});
-function closeSellConfirm() { sellConfirm.style.display = 'none'; pendingSellIndex = null; }
-$('sellCancel').addEventListener('click', closeSellConfirm);
-$('sellAccept').addEventListener('click', () => {
-  if (pendingSellIndex === null || !inv.bag[pendingSellIndex]) { closeSellConfirm(); return; }
-  const from = pendingSellIndex;
-  closeSellConfirm();
-  ws.send(JSON.stringify({ t: 'sell', from }));
-});
-sellConfirm.addEventListener('click', (e) => { if (e.target === sellConfirm) closeSellConfirm(); });
 
 function paintSlot(el, it, placeholder) {
   if (it) {
@@ -2169,10 +2118,6 @@ ws.onmessage = (ev) => {
     myId = m.id; $('gmDock').style.display = m.gm ? 'block' : 'none'; addChat({ ch: 'sys', text: 'Enter: yaz · Tab: kanal değiştir · /w Nick mesaj: fısıltı · /p party · /m harita · /g genel' }); $('authScreen').style.display='none'; partyState = { leader: null, members: [] }; renderParty(); hideInvite();
   } else if (m.t === 'inv') {
     inv = m; renderInv();
-  } else if (m.t === 'lootOpen') {
-    showLoot(m);
-  } else if (m.t === 'lootUpdate') {
-    showLoot(m);
   } else if (m.t === 'inspect') {
     renderPlayerInspect(m.player);
   } else if (m.t === 'party') {
@@ -2312,20 +2257,6 @@ ws.onmessage = (ev) => {
       if (selected) showPlayerTarget(selected);
       else { selectedPlayerId = null; $('playerTargetBox').style.display = 'none'; }
     }
-    lastLoot=m.loot||[];
-    const visibleLootIds = new Set((m.loot || []).map(d=>d.id));
-    for (const d of (m.loot || [])) {
-      let chest=lootMeshes.get(d.id);
-      if (!chest) {
-        chest=new THREE.Group();
-        const body=new THREE.Mesh(new THREE.BoxGeometry(.85,.55,.62),new THREE.MeshLambertMaterial({color:0x75451f})); body.position.y=.34; chest.add(body);
-        const lid=new THREE.Mesh(new THREE.BoxGeometry(.9,.2,.68),new THREE.MeshLambertMaterial({color:0xb58a42})); lid.position.y=.72; chest.add(lid);
-        const band=new THREE.Mesh(new THREE.BoxGeometry(.12,.72,.7),new THREE.MeshLambertMaterial({color:0xe0bd64})); band.position.y=.42; chest.add(band);
-        chest.position.set(d.x,0,d.z); chest.userData.lootId=d.id; scene.add(chest); lootMeshes.set(d.id,chest);
-      }
-      chest.visible = currentMap === m.map;
-    }
-    for (const [id,chest] of lootMeshes) if (!visibleLootIds.has(id)) { scene.remove(chest); lootMeshes.delete(id); if(activeLootId===id) closeLoot(); }
     lastMobs = m.mobs;
     bossSkillVisual = m.bossSkill || null;
     if (bossSkillVisual) {
@@ -2382,7 +2313,7 @@ $('portalClose').addEventListener('click', closePortalPanel);
 function renderShop(data) {
   $('shopCoins').textContent = '💰 ' + Number(data.coins).toLocaleString('tr-TR');
   const host = $('shopItems'); host.innerHTML = '';
-  const descriptions = { fairy:'Yakındaki sandıkları otomatik açar ve toplar', hpPotion:'Canını yeniler · Kısayol 2', mpPotion:'Mananı yeniler · Kısayol 3', arrows:'Okçular için 100 ok', upgradeScroll:'Eşyalarını yükseltmek için', protectionCharm:'Başarısız upgrade işleminde eşyayı korur' };
+  const descriptions = { hpPotion:'Canını yeniler · Kısayol 2', mpPotion:'Mananı yeniler · Kısayol 3', arrows:'Okçular için 100 ok', upgradeScroll:'Eşyalarını yükseltmek için', protectionCharm:'Başarısız upgrade işleminde eşyayı korur' };
   for (const item of data.items || []) {
     const row = document.createElement('div'); row.className='shop-row';
     const info = document.createElement('div'); info.innerHTML = `<b>${item.name}</b><small>${descriptions[item.id] || ''} · ${item.price.toLocaleString('tr-TR')} coin</small>`;
@@ -2434,7 +2365,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (ws.readyState === 1) ws.send(JSON.stringify({t:'dash'})); }
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && myId !== null) { e.preventDefault(); $('chatInput').focus(); return; }
   if (e.code === 'KeyI') toggleInv();
-  if (e.code === 'KeyF') { const d=nearestLoot(); if(d) ws.send(JSON.stringify({t:'lootOpen',id:d.id})); }
+  if (e.code === 'KeyH') $('help').style.display = $('help').style.display === 'none' ? '' : 'none';
   if (e.code === 'KeyM') { mmVisible = !mmVisible; $('minimapBox').style.display = mmVisible ? 'block' : 'none'; }
   if ((e.code === 'KeyZ' || e.code === 'KeyR') && ws.readyState === 1) {
     $('playerTargetBox').style.display = 'none'; selectedPlayerId = null;
@@ -2482,8 +2413,6 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   const portalHit = raycaster.intersectObject(currentMap === 'winter' ? winterPortalHit : mainPortalHit, false)[0];
   if (portalHit) { ws.send(JSON.stringify({t:'openPortal'})); return; }
   if ($('upgradeOverlay').style.display === 'flex') return;
-  const chestHit = raycaster.intersectObjects([...lootMeshes.values()].filter(x=>x.visible), true)[0];
-  if (chestHit) { const id=chestHit.object.parent?.userData?.lootId ?? chestHit.object.parent?.parent?.userData?.lootId; const chest=[...lootMeshes.values()].find(x=>x===chestHit.object || x===chestHit.object.parent || x===chestHit.object.parent?.parent); if(chest) ws.send(JSON.stringify({t:'lootOpen',id:chest.userData.lootId})); return; }
   const playerMeshes = [];
   for (const [key, ent] of ents) {
     if (!key.startsWith('p') || key === 'p' + myId || !ent.group.visible) continue;
@@ -2500,30 +2429,6 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   selectedPlayerId = null;
   ws.send(JSON.stringify({ t: 'target', id: hit ? hit.object.userData.mobId : null }));
 });
-
-function showLoot(data) {
-  activeLootId=data.id;
-  const host=$('lootItems'); host.innerHTML='';
-  for (const it of data.items || []) {
-    const b=document.createElement('button'); b.type='button'; b.className='loot-item';
-    b.textContent=`${it.name}${it.plus?' +'+it.plus:''}${it.qty>1?' x'+it.qty:''}`;
-    b.style.borderColor=(RARITY[it.rarity]||RARITY[0]).hex;
-    b.onclick=()=>ws.send(JSON.stringify({t:'lootTake',id:data.id,index:it.index}));
-    host.appendChild(b);
-  }
-  if (!(data.items||[]).length) { closeLoot(); return; }
-  $('lootOverlay').style.display='flex';
-}
-function closeLoot(){ $('lootOverlay').style.display='none'; activeLootId=null; }
-$('lootClose').addEventListener('click',closeLoot);
-$('lootOverlay').addEventListener('mousedown',e=>{if(e.target===$('lootOverlay'))closeLoot();});
-function nearestLoot(){
-  if (!myState) return null;
-  let best=null,bd=4.5;
-  for(const d of (lastLoot||[])){const dd=Math.hypot(myState.x-d.x,myState.z-d.z);if(dd<bd){best=d;bd=dd;}}
-  return best;
-}
-let lastLoot=[];
 
 // ---------- Mini harita ----------
 // Dünya -50..50 → 0..170 px. Yukarı = -z, sağ = +x (kamerayla aynı yön).
@@ -2638,24 +2543,6 @@ $('chatLog').addEventListener('click', (e) => {
 renderer.domElement.addEventListener('mousedown', () => $('chatInput').blur());
 cycleChatChannel(); cycleChatChannel(); cycleChatChannel();   // başlangıç rengini Genel'e ayarla
 
-// HUD kontrolleri
-const fpsToggle = $('fpsToggle');
-const fpsDisplay = $('fpsMeter');
-let fpsVisible = true;
-if (fpsToggle && fpsDisplay) fpsToggle.addEventListener('click', () => {
-  fpsVisible = !fpsVisible;
-  fpsDisplay.style.display = fpsVisible ? 'block' : 'none';
-  fpsToggle.textContent = fpsVisible ? '◉' : '◎';
-  fpsToggle.title = fpsVisible ? 'FPS göstergesini gizle' : 'FPS göstergesini göster';
-});
-const minimapToggle = $('minimapToggle');
-if (minimapToggle) minimapToggle.addEventListener('click', () => {
-  const box = $('minimapBox');
-  const collapsed = box.classList.toggle('collapsed');
-  minimapToggle.textContent = collapsed ? '⌃' : '⌄';
-  minimapToggle.title = collapsed ? 'Haritayı aç' : 'Haritayı küçült';
-});
-
 // ---------- Döngü ----------
 const clock = new THREE.Clock();
 const fpsMeter = document.getElementById('fpsMeter');
@@ -2730,8 +2617,10 @@ function loop() {
   const fpsNow = performance.now();
   if (fpsNow - fpsSampleStart >= 500) {
     const fps = Math.round(fpsFrames * 1000 / (fpsNow - fpsSampleStart));
+    const calls = renderer.info.render.calls;
+    const tris = renderer.info.render.triangles;
     if (fpsMeter) {
-      fpsMeter.textContent = `FPS: ${fps}`;
+      fpsMeter.innerHTML = `FPS: ${fps}<br>Draw call: ${calls}<br>Üçgen: ${tris.toLocaleString('tr-TR')}`;
       fpsMeter.style.color = fps >= 50 ? '#b9f6c5' : fps >= 30 ? '#ffe08a' : '#ff9b9b';
     }
     fpsFrames = 0; fpsSampleStart = fpsNow;
