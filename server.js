@@ -18,8 +18,6 @@ const BOSS_SKILL_RANGE = 10;
 const BOSS_SKILL_INNER_RANGE = 4.2;
 const BOSS_SKILL_HALF_ANGLE = Math.PI * 0.44;
 const PLAYER_RESPAWN_MS = 3000;
-const AI_BOT_ENABLED = process.env.WEBKO_AI_BOT !== 'false';
-const AI_BOT_ID = -1;
 const DASH_DURATION_MS = 380;
 const ROLL_DURATION_MS = 620;
 const DASH_COOLDOWN_MS = 1800;
@@ -31,8 +29,8 @@ const safeDistance = (x, z) => Math.hypot(x - TOWN_X, z - TOWN_Z);
 // ---------- Haritalar ----------
 // main: ana ada, winter: kar haritası. Her haritanın kendi güvenli bölgesi ve teleport kapısı vardır.
 const MAPS = {
-  main:   { id:'main',   name:'1. Harita · Başlangıç Bölgesi', safeX:0, safeZ:38, safeR:10, portal:{x:7,z:34}, arrive:{x:7,z:37} },
-  winter: { id:'winter', name:'2. Harita · Kış Toprakları', safeX:0, safeZ:38, safeR:8,  portal:{x:0,z:33.5}, arrive:{x:0,z:37} },
+  main:   { id:'main',   name:'Ana Harita', safeX:0, safeZ:38, safeR:10, portal:{x:7,z:34}, arrive:{x:7,z:37} },
+  winter: { id:'winter', name:'Winter',     safeX:0, safeZ:38, safeR:8,  portal:{x:0,z:33.5}, arrive:{x:0,z:37} },
 };
 const PORTAL_USE_RANGE = 6;
 const inSafe = (mapId, x, z) => { const M = MAPS[mapId] || MAPS.main; return Math.hypot(x - M.safeX, z - M.safeZ) <= M.safeR; };
@@ -218,30 +216,6 @@ function potionCounts(p) {
 }
 function syncPotionCounts(p) { p.pots = potionCounts(p); }
 const MAX_STACK_SIZE = 999;
-
-function botItemScore(item) {
-  if (!item || !SLOTS_FOR[item.type]) return -1;
-  return (Number(item.atk)||0)*2 + (Number(item.def)||0)*1.6 + (Number(item.hp)||0)*0.035 + (Number(item.mp)||0)*0.025 + (Number(item.plus)||0)*2 + (Number(item.rarity)||0)*0.8;
-}
-function botAutoEquip(bot) {
-  if (!bot || !bot.isBot) return;
-  for (let i=0;i<bot.bag.length;i++) {
-    const item=bot.bag[i]; if (!item || !SLOTS_FOR[item.type]) continue;
-    if ((bot.classType==='warrior' && ['bow','crossbow'].includes(item.type)) || (bot.classType==='archer' && ['weapon','raptor'].includes(item.type))) continue;
-    const slots=SLOTS_FOR[item.type];
-    let bestSlot=null, bestOld=-1;
-    for (const slot of slots) {
-      const old=bot.equip[slot]; const score=old ? botItemScore(old) : -1;
-      if (!bestSlot || score<bestOld) { bestSlot=slot; bestOld=score; }
-    }
-    if (botItemScore(item)>bestOld) {
-      const old=bot.equip[bestSlot]||null;
-      bot.equip[bestSlot]=item; bot.bag[i]=old;
-      recalc(bot);
-      log(bot, `🤖 Daha güçlü eşya kuşanıldı: ${item.name}`, '#7ee7d8');
-    }
-  }
-}
 function giveItem(p, item) {
   // Malzemeler ve iksirler aynı türde olduklarında 999'luk yığınlara bölünür.
   if (STACKABLE_TYPES.has(item.type)) {
@@ -533,16 +507,9 @@ function initMob(m) {
   let x = zone.x + Math.cos(a) * r + rand(-0.7,0.7);
   let z = zone.z + Math.sin(a) * r + rand(-0.7,0.7);
   m.homeX = x; m.homeZ = z;
-  // 1. harita yeni oyuncular içindir: bölgeler ilerledikçe seviye artar.
-  // 2. haritanın mevcut 1-50 seviye dağılımı aynen korunur.
+  // Her yaratık kendi türünü korur; yeniden doğduğunda seviyesi 1-50 arasında yenilenir.
   if (!m.kind) m.kind = Math.random() < 0.42 ? 'dog' : 'goblin';
-  if (m.map === 'main') {
-    const levelBands = [[1, 2], [3, 5], [6, 8], [9, 10]];
-    const band = levelBands[Math.min(levelBands.length - 1, Math.floor(local / 5))];
-    m.lvl = randInt(band[0], band[1]);
-  } else {
-    m.lvl = randInt(1, 50);
-  }
+  m.lvl = randInt(1, 50);
   m.name = m.kind === 'dog' ? 'Köpek' : 'Goblin';
   const speciesMult = m.kind === 'dog' ? 1.12 : 1;
   m.maxHp = Math.round((42 + m.lvl * 34) * speciesMult);
@@ -556,7 +523,7 @@ for (let i = 0; i < MOB_COUNT; i++) { const m = { id: i, map: 'main', local: i }
 
 // Tek boss: sunucu açıldıktan 60 saniye sonra doğar; öldürüldükten 60 saniye sonra yeniden gelir.
 const boss = {
-  id: MOB_COUNT, map: 'winter', kind: 'boss', name: 'Kadim Muhafız', lvl: 50,
+  id: MOB_COUNT, map: 'main', kind: 'boss', name: 'Kadim Muhafız', lvl: 50,
   x: -35, z: -35, tx: -35, tz: -35, angle: Math.PI,
   hp: 0, maxHp: 15000, alive: false, respawnAt: Date.now() + BOSS_RESPAWN_MS,
   lastAttack: 0, nextSkillAt: 0, skill: null,
@@ -570,7 +537,7 @@ function initBoss(m, now) {
   m.alive = true; m.lastAttack = 0; m.angle = Math.PI;
   m.skill = null; m.nextSkillAt = now + BOSS_SKILL_COOLDOWN_MS;
   m.respawnAt = 0;
-  for (const p of players.values()) if (p.map === 'winter') log(p, '⚠ Kadim Muhafız ortaya çıktı!');
+  for (const p of players.values()) if (p.map === 'main') log(p, '⚠ Kadim Muhafız ortaya çıktı!');
 }
 
 function sendTo(p, msg) {
@@ -751,78 +718,6 @@ function makePlayer(ws, account, character) {
   sendInv(p); sendTo(p,{t:'ammo',arrows:p.arrows});
   return p;
 }
-// ---------- Yapay zekâ farm botu ----------
-// Bot gerçek bir oyuncu gibi players listesine eklenir; hareketi, hedef seçimi,
-// normal saldırısı, skill ve iksir kullanımı sunucu tarafında çalışır.
-function createFarmBot() {
-  const bag = Array(BAG_SIZE).fill(null);
-  const hpPotion = makePotion('hpPotion'); hpPotion.qty = 99; bag[0] = hpPotion;
-  const mpPotion = makePotion('mpPotion'); mpPotion.qty = 99; bag[1] = mpPotion;
-  const bot = {
-    id: AI_BOT_ID, ws: { readyState: 3 }, accountId: null, characterId: null,
-    isBot: true, name: '🤖 KankaBot · AI', classType: 'warrior', color: 0x38a9a0,
-    map: 'main', x: -29, z: -12, dx: 0, dz: 0, faceDx: 0, faceDz: 1,
-    dashUntil: 0, dashStart: 0, dashDx: 0, dashDz: 1, rollUntil: 0,
-    rollStart: 0, rollDx: 0, rollDz: 1, shiftNextRoll: false, dashReadyAt: 0,
-    lvl: 10, exp: 0, coins: 0, maxHp: maxHpFor(10), hp: maxHpFor(10),
-    dead: false, respawnAt: 0, targetId: null, lastAttack: 0,
-    mana: maxManaFor(10), maxMana: maxManaFor(10),
-    pots: { hp: 99, mp: 99 }, arrows: 0, cd: { 1: 0, 2: 0, 3: 0 },
-    bag, equip: Object.fromEntries(ALL_SLOTS.map(slot => [slot, null])),
-    bonus: { atk: 0, def: 0, hp: 0, mp: 0 }, nextBotDecision: 0,
-  };
-  bot.equip.weaponL = { uid: nextItemUid++, type: 'weapon', rarity: 1, plus: 0, name: 'AI Avcı Baltası', atk: 9, def: 8, hp: 0, mp: 0, price: 12 };
-  bot.equip.weaponR = { uid: nextItemUid++, type: 'weapon', rarity: 1, plus: 0, name: 'AI Avcı Baltası', atk: 9, def: 8, hp: 0, mp: 0, price: 12 };
-  recalc(bot);
-  bot.hp = bot.maxHp; bot.mana = bot.maxMana;
-  syncPotionCounts(bot);
-  return bot;
-}
-
-function updateFarmBot(bot, now) {
-  if (!bot || bot.dead || !AI_BOT_ENABLED) return;
-  const current = bot.targetId !== null ? mobs[bot.targetId] : null;
-  if (!current || !current.alive || current.map !== bot.map || now >= bot.nextBotDecision) {
-    let best = null, bestScore = Infinity;
-    for (const mob of mobs) {
-      if (!mob.alive || mob.map !== bot.map || mob.kind === 'boss') continue;
-      const d = dist(bot, mob);
-      // Bot, kendi seviyesine yakın yaratıkları tercih eder; hedef yoksa en yakına gider.
-      const levelPenalty = Math.max(0, mob.lvl - bot.lvl - 12) * 0.55;
-      const score = d + levelPenalty;
-      if (score < bestScore) { bestScore = score; best = mob; }
-    }
-    bot.targetId = best ? best.id : null;
-    bot.nextBotDecision = now + 1100;
-  }
-
-  const target = bot.targetId !== null ? mobs[bot.targetId] : null;
-  if (target && target.alive) {
-    const d = dist(bot, target);
-    if (d > ATTACK_RANGE * 0.82) {
-      bot.dx = (target.x - bot.x) / Math.max(0.001, d);
-      bot.dz = (target.z - bot.z) / Math.max(0.001, d);
-      bot.faceDx = bot.dx; bot.faceDz = bot.dz;
-    } else {
-      bot.dx = 0; bot.dz = 0;
-      bot.faceDx = (target.x - bot.x) / Math.max(0.001, d);
-      bot.faceDz = (target.z - bot.z) / Math.max(0.001, d);
-      if (bot.mana >= SKILL1_MANA && now >= bot.cd[1]) useSkill(bot, 1, now);
-    }
-  } else {
-    bot.dx = 0; bot.dz = 0;
-  }
-
-  // Farm botu ölmemek için iksiri erken kullanır; mana bitince skill döngüsünü sürdürür.
-  if (bot.hp <= bot.maxHp * 0.82 && now >= bot.cd[2]) useSkill(bot, 2, now);
-  if (bot.mana < 28 && now >= bot.cd[3]) useSkill(bot, 3, now);
-}
-
-if (AI_BOT_ENABLED) {
-  players.set(AI_BOT_ID, createFarmBot());
-  console.log('AI farm bot etkin: KankaBot');
-}
-
 wss.on('connection', (ws) => {
   ws.authAccount = null; ws.playerId = null;
   sendAuth(ws, 'login');
@@ -899,12 +794,6 @@ wss.on('connection', (ws) => {
       else if (m.t === 'move') { moveItem(p,Number(m.from),Number(m.to)); persistPlayer(p); }
       else if (m.t === 'sell') { sellItem(p,Number(m.from)); persistPlayer(p); }
       else if (m.t === 'skill' && !p.dead) useSkill(p,Number(m.n),Date.now());
-      else if (m.t === 'inspect') {
-        const target = players.get(Number(m.id));
-        if (!target || target.map !== p.map || target.id === p.id) return;
-        const safeItem = (it) => it ? ({ name:it.name, type:it.type, rarity:it.rarity, plus:it.plus||0, atk:it.atk||0, def:it.def||0, hp:it.hp||0, mp:it.mp||0, qty:it.qty||1 }) : null;
-        sendTo(p, { t:'inspect', player:{ id:target.id, name:target.name, classType:target.classType, lvl:target.lvl, hp:Math.round(target.hp), maxHp:target.maxHp, mana:Math.floor(target.mana), maxMana:target.maxMana, map:target.map, isBot:!!target.isBot, coins:target.coins, equip:Object.fromEntries(ALL_SLOTS.map(slot=>[slot,safeItem(target.equip[slot])])), bag:target.bag.map(safeItem), bonus:target.bonus } });
-      }
       else if (m.t === 'target') { const mob=mobs[m.id]; p.targetId=(mob&&mob.alive&&!p.dead&&mob.map===p.map)?mob.id:null; }
     } catch (e) { console.error('WS mesaj hatası:',e.message); }
   });
@@ -917,13 +806,10 @@ setInterval(() => {
   // NOT: hits burada sıfırlanmaz. Skill/pot olayları tick'ler arasında (ws mesajında) eklendiği için
   // başta sıfırlamak onları istemciye gitmeden siliyordu. Yayından sonra sıfırlanır.
 
-  // Botun hedef seçimi ve taktik kararları her sunucu tick'inde güncellenir.
-  if (AI_BOT_ENABLED) updateFarmBot(players.get(AI_BOT_ID), now);
-
   // Oyuncular
   for (const p of players.values()) {
     if (p.dead) {
-      if (now >= p.respawnAt) { p.dead = false; p.hp = p.maxHp; p.map = 'main'; p.x = p.isBot ? -29 : TOWN_X; p.z = p.isBot ? -12 : TOWN_Z; p.targetId = null; p.nextBotDecision = 0; }
+      if (now >= p.respawnAt) { p.dead = false; p.hp = p.maxHp; p.map = 'main'; p.x = TOWN_X; p.z = TOWN_Z; }
       continue;
     }
     p.mana = Math.min(p.maxMana, p.mana + 1.5 * dt);
@@ -1059,7 +945,7 @@ setInterval(() => {
   const buildState = (mapId) => JSON.stringify({
     t: 'state', map: mapId,
     players: [...players.values()].filter((p) => p.map === mapId).map((p) => ({
-      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
+      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
       hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, lvl: p.lvl,
       exp: p.exp, expNeed: expNeedFor(p.lvl), coins: p.coins,
       mana: Math.floor(p.mana), maxMana: p.maxMana, pots: p.pots,
