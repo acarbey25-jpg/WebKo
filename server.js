@@ -618,6 +618,160 @@ const server = http.createServer((req, res) => {
 
 // ---------- Oyun durumu ----------
 const players = new Map();
+
+// ---------- Party sistemi ----------
+const PARTY_MAX = 8;                 // en fazla 8 kişi
+const PARTY_SHARE_RANGE = 40;        // exp / item paylaşımı için moba bu kadar yakın olmak gerekir
+const PARTY_EXP_BONUS = 0.10;        // party'deki her ekstra kişi için toplam exp'e +%10
+const PARTY_INVITE_TTL = 30000;      // davet 30 sn geçerli
+const parties = new Map();           // partyId -> { id, leaderId, members:[playerId], rr }
+const partyInvites = new Map();      // hedefOyuncuId -> { from, at }
+let nextPartyId = 1;
+
+const partyOf = (p) => (p && p.partyId ? parties.get(p.partyId) || null : null);
+function partyLog(party, text, color, exceptId) {
+  for (const id of party.members) { const q = players.get(id); if (q && q.id !== exceptId) log(q, text, color || '#9fe7ff'); }
+}
+function partyView(party) {
+  return {
+    t: 'party', leader: party.leaderId,
+    members: party.members.map((id) => {
+      const q = players.get(id); if (!q) return null;
+      return { id: q.id, name: q.name, classType: q.classType, lvl: q.lvl, hp: Math.max(0, Math.round(q.hp)), maxHp: q.maxHp,
+        mana: Math.floor(q.mana), maxMana: q.maxMana, map: q.map, dead: !!q.dead };
+    }).filter(Boolean),
+  };
+}
+function sendParty(party) {
+  const msg = partyView(party);
+  for (const id of party.members) { const q = players.get(id); if (q) sendTo(q, msg); }
+}
+function partyInvite(p, targetId) {
+  const t = players.get(targetId);
+  if (!t || t.isBot || t.id === p.id) return log(p, 'Bu oyuncuya davet gönderilemez.', '#ff8888');
+  if (t.map !== p.map) return log(p, `${t.name} başka haritada.`, '#ff8888');
+  if (t.partyId) return log(p, `${t.name} zaten bir partide.`, '#ff8888');
+  const party = partyOf(p);
+  if (party) {
+    if (party.leaderId !== p.id) return log(p, 'Sadece party lideri davet edebilir.', '#ff8888');
+    if (party.members.length >= PARTY_MAX) return log(p, `Party dolu (${PARTY_MAX}/${PARTY_MAX}).`, '#ff8888');
+  }
+  const old = partyInvites.get(t.id), now = Date.now();
+  if (old && old.from === p.id && now - old.at < 3000) return;   // spam koruması
+  partyInvites.set(t.id, { from: p.id, at: now });
+  sendTo(t, { t: 'partyInvite', from: p.id, name: p.name, lvl: p.lvl, ttl: PARTY_INVITE_TTL });
+  log(p, `${t.name} oyuncusuna party daveti gönderildi.`, '#9fe7ff');
+}
+function partyAccept(p, fromId) {
+  const inv = partyInvites.get(p.id);
+  partyInvites.delete(p.id);
+  if (!inv || inv.from !== fromId || Date.now() - inv.at > PARTY_INVITE_TTL) return log(p, 'Davetin süresi dolmuş.', '#ff8888');
+  if (p.partyId) return log(p, 'Zaten bir partidesin.', '#ff8888');
+  const inviter = players.get(fromId);
+  if (!inviter) return log(p, 'Davet eden oyuncu çevrimdışı.', '#ff8888');
+  let party = partyOf(inviter);
+  if (party && party.members.length >= PARTY_MAX) return log(p, `Party dolu (${PARTY_MAX}/${PARTY_MAX}).`, '#ff8888');
+  if (!party) {
+    party = { id: nextPartyId++, leaderId: inviter.id, members: [inviter.id], rr: 0 };
+    parties.set(party.id, party);
+    inviter.partyId = party.id;
+  }
+  party.members.push(p.id);
+  p.partyId = party.id;
+  partyLog(party, `🤝 ${p.name} party'ye katıldı! (${party.members.length}/${PARTY_MAX})`);
+  sendParty(party);
+}
+function partyDecline(p, fromId) {
+  const inv = partyInvites.get(p.id);
+  if (!inv || inv.from !== fromId) return;
+  partyInvites.delete(p.id);
+  const inviter = players.get(fromId);
+  if (inviter) log(inviter, `${p.name} party davetini reddetti.`, '#ffb4a8');
+}
+function partyRemove(p, text) {
+  const party = partyOf(p);
+  p.partyId = null;
+  if (!party) return;
+  const idx = party.members.indexOf(p.id);
+  if (idx === -1) return;
+  party.members.splice(idx, 1);
+  if (idx < party.rr) party.rr--;
+  if (party.rr >= party.members.length || party.rr < 0) party.rr = 0;
+  sendTo(p, { t: 'party', leader: null, members: [] });
+  if (party.members.length <= 1) {                       // tek kişi kaldıysa party dağılır
+    for (const id of party.members) {
+      const q = players.get(id);
+      if (q) { q.partyId = null; log(q, 'Party dağıldı.', '#ffb4a8'); sendTo(q, { t: 'party', leader: null, members: [] }); }
+    }
+    parties.delete(party.id);
+    return;
+  }
+  if (party.leaderId === p.id) {
+    party.leaderId = party.members[0];
+    const nl = players.get(party.leaderId);
+    if (nl) partyLog(party, `👑 ${nl.name} yeni party lideri.`, '#ffd36b');
+  }
+  partyLog(party, text || `${p.name} party'den ayrıldı.`, '#ffb4a8');
+  sendParty(party);
+}
+function partyKick(p, targetId) {
+  const party = partyOf(p);
+  if (!party || party.leaderId !== p.id) return log(p, 'Sadece party lideri oyuncu atabilir.', '#ff8888');
+  const t = players.get(targetId);
+  if (!t || t.id === p.id || t.partyId !== party.id) return;
+  log(t, 'Party liderin seni party\'den attı.', '#ff8888');
+  partyRemove(t, `${t.name} party'den atıldı.`);
+}
+// Öldürülen moba yakın, canlı party üyelerini (ödülü paylaşacaklar) döndürür.
+function partyShareList(killer, mob) {
+  const party = partyOf(killer);
+  if (!party) return null;
+  const list = [];
+  for (const id of party.members) {
+    const q = players.get(id);
+    if (!q || q.map !== mob.map) continue;
+    if (q !== killer && (q.dead || dist(q, mob) > PARTY_SHARE_RANGE)) continue;
+    list.push(q);
+  }
+  return list.length > 1 ? { party, list, killer } : null;
+}
+// EXP ve coin eşit bölünür; party bonusu toplam exp'e eklenir.
+function partyReward(share, exp, coins, label) {
+  const { list, killer } = share, n = list.length;
+  const expEach = Math.max(1, Math.floor(Math.round(exp * (1 + PARTY_EXP_BONUS * (n - 1))) / n));
+  const coinEach = Math.floor(coins / n);
+  const leftover = coins - coinEach * n;      // artan coin öldürene
+  for (const q of list) {
+    q.coins += coinEach + (q === killer ? leftover : 0);
+    gainExp(q, expEach);
+    log(q, `${label}: +${expEach} EXP, +${coinEach + (q === killer ? leftover : 0)} coin (party ${n} kişi)`, '#9fe7ff');
+  }
+}
+function partyHasRoom(p, item) {   // (bot değil, genel) çantada bu eşya için yer var mı
+  if (p.bag.includes(null)) return true;
+  if (STACKABLE_TYPES.has(item.type)) return p.bag.some((it) => it && it.type === item.type && (Number(it.qty) || 1) < MAX_STACK_SIZE);
+  return false;
+}
+// Item dağıtımı sıralıdır: her düşen eşya party listesindeki sıradaki kişiye gider.
+function givePartyItem(share, item) {
+  const { party, list } = share, n = party.members.length;
+  let chosen = null, chosenK = 0;
+  for (let k = 0; k < n && !chosen; k++) {            // önce çantasında yeri olan sıradaki
+    const q = list.find((x) => x.id === party.members[(party.rr + k) % n]);
+    if (q && partyHasRoom(q, item)) { chosen = q; chosenK = k; }
+  }
+  for (let k = 0; k < n && !chosen; k++) {            // herkesin çantası doluysa sıradaki uygun kişi
+    const q = list.find((x) => x.id === party.members[(party.rr + k) % n]);
+    if (q) { chosen = q; chosenK = k; }
+  }
+  if (!chosen) return 0;
+  party.rr = (party.rr + chosenK + 1) % n;
+  const given = giveItem(chosen, item);
+  if (given && (item.rarity >= 2 || item.type === 'raptor')) {
+    for (const q of list) if (q !== chosen) log(q, `🎁 Party: ${chosen.name} → ${item.name}`, RARITY_COLORS[item.rarity]);
+  }
+  return given;
+}
 let nextId = 1;
 let hits = []; // bu tick'te olan vuruşlar (hasar yazıları için)
 
@@ -702,26 +856,38 @@ function killMob(m, killer, now) {
       log(p, `🏆 ${killer.name}, Kadim Muhafız'ı yendi!`);
     }
     const exp = 1500, coins = 3000;
-    killer.coins += coins;
-    gainExp(killer, exp);
-    giveItem(killer, makeItem(1, undefined, 3)); // Boss garantili efsanevi eşya bırakır.
-    log(killer, `Boss ödülü: +${exp} EXP, +${coins} coin ve 1 Efsanevi eşya!`, '#ffd45c');
+    const share = partyShareList(killer, m);
+    if (share) {
+      partyReward(share, exp, coins, '🏆 Boss ödülü');
+      givePartyItem(share, makeItem(1, undefined, 3));          // Boss garantili efsanevi eşya bırakır (sıradaki kişiye).
+    } else {
+      killer.coins += coins;
+      gainExp(killer, exp);
+      giveItem(killer, makeItem(1, undefined, 3));
+      log(killer, `Boss ödülü: +${exp} EXP, +${coins} coin ve 1 Efsanevi eşya!`, '#ffd45c');
+    }
     return;
   }
   for (const p of players.values()) if (p.targetId === m.id) p.targetId = null;
   const exp = (m.kind === 'dog' ? 17 : 15) * m.lvl;
   if (killer.classType === 'archer') { killer.arrows += randInt(4, 8); sendTo(killer,{t:'ammo',arrows:killer.arrows}); }
   const coins = randInt(5, m.kind === 'dog' ? 18 : 15) * m.lvl;
-  killer.coins += coins;
-  gainExp(killer, exp);
-  log(killer, `${m.name} Lv${m.lvl} öldü: +${exp} EXP, +${coins} coin`);
+  const share = partyShareList(killer, m);
+  if (share) {
+    partyReward(share, exp, coins, `${m.name} Lv${m.lvl} öldü`);
+  } else {
+    killer.coins += coins;
+    gainExp(killer, exp);
+    log(killer, `${m.name} Lv${m.lvl} öldü: +${exp} EXP, +${coins} coin`);
+  }
+  const drop = (item) => (share ? givePartyItem(share, item) : giveItem(killer, item));
   const roll = Math.random();
-  if (roll < 0.25) giveItem(killer, makePotion('hpPotion'));
-  else if (roll < 0.45) giveItem(killer, makePotion('mpPotion'));
-  if (Math.random() < 0.6) giveItem(killer, makeItem(1));
-  if (Math.random() < 0.01) giveItem(killer, makeRaptorItem());
-  if (Math.random() < 0.12) giveItem(killer, makeUpgradeSupply('upgradeScroll'));
-  if (Math.random() < 0.035) giveItem(killer, makeUpgradeSupply('protectionCharm'));
+  if (roll < 0.25) drop(makePotion('hpPotion'));
+  else if (roll < 0.45) drop(makePotion('mpPotion'));
+  if (Math.random() < 0.6) drop(makeItem(1));
+  if (Math.random() < 0.01) drop(makeRaptorItem());
+  if (Math.random() < 0.12) drop(makeUpgradeSupply('upgradeScroll'));
+  if (Math.random() < 0.035) drop(makeUpgradeSupply('protectionCharm'));
 }
 
 function killPlayer(p, now) {
@@ -1008,10 +1174,15 @@ wss.on('connection', (ws) => {
         const safeItem = (it) => it ? ({ name:it.name, type:it.type, rarity:it.rarity, plus:it.plus||0, atk:it.atk||0, def:it.def||0, hp:it.hp||0, mp:it.mp||0, qty:it.qty||1 }) : null;
         sendTo(p, { t:'inspect', player:{ id:target.id, name:target.name, classType:target.classType, lvl:target.lvl, hp:Math.round(target.hp), maxHp:target.maxHp, mana:Math.floor(target.mana), maxMana:target.maxMana, map:target.map, isBot:!!target.isBot, coins:target.coins, equip:Object.fromEntries(ALL_SLOTS.map(slot=>[slot,safeItem(target.equip[slot])])), bag:target.bag.map(safeItem), bonus:target.bonus } });
       }
+      else if (m.t === 'partyInvite') partyInvite(p, Number(m.id));
+      else if (m.t === 'partyAccept') partyAccept(p, Number(m.from));
+      else if (m.t === 'partyDecline') partyDecline(p, Number(m.from));
+      else if (m.t === 'partyLeave') partyRemove(p);
+      else if (m.t === 'partyKick') partyKick(p, Number(m.id));
       else if (m.t === 'target') { const mob=mobs[m.id]; p.targetId=(mob&&mob.alive&&!p.dead&&mob.map===p.map)?mob.id:null; }
     } catch (e) { console.error('WS mesaj hatası:',e.message); }
   });
-  ws.on('close', () => { if (ws.playerId) { const p=players.get(ws.playerId); if(p) persistPlayer(p); players.delete(ws.playerId); } });
+  ws.on('close', () => { if (ws.playerId) { const p=players.get(ws.playerId); if(p) { partyRemove(p); partyInvites.delete(p.id); persistPlayer(p); } players.delete(ws.playerId); } });
 });
 // ---------- Ana döngü ----------
 setInterval(() => {
@@ -1156,13 +1327,18 @@ setInterval(() => {
     }
   }
 
+  if (!globalThis.__lastPartySend || now - globalThis.__lastPartySend >= 500) {
+    globalThis.__lastPartySend = now;
+    for (const party of parties.values()) sendParty(party);
+    for (const [tid, inv] of partyInvites) if (Date.now() - inv.at > PARTY_INVITE_TTL) partyInvites.delete(tid);
+  }
   // Durumu herkese yolla
   if (!globalThis.__lastPersist || now - globalThis.__lastPersist >= 1000) { for (const p of players.values()) persistPlayer(p, false); if (players.size) saveDatabase(); globalThis.__lastPersist = now; }
   const hitMap = (h) => { const id = Number(String(h.key).slice(1)); if (h.key[0] === 'm') return mobs[id] && mobs[id].map; const pl = players.get(id); return pl && pl.map; };
   const buildState = (mapId) => JSON.stringify({
     t: 'state', map: mapId,
     players: [...players.values()].filter((p) => p.map === mapId).map((p) => ({
-      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
+      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, party: p.partyId || 0, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
       hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, lvl: p.lvl,
       exp: p.exp, expNeed: expNeedFor(p.lvl), coins: p.coins,
       mana: Math.floor(p.mana), maxMana: p.maxMana, pots: p.pots,
