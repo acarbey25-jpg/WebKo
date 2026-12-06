@@ -20,6 +20,8 @@ const BOSS_SKILL_HALF_ANGLE = Math.PI * 0.44;
 const PLAYER_RESPAWN_MS = 3000;
 const AI_BOT_ENABLED = process.env.WEBKO_AI_BOT !== 'false';
 const AI_BOT_ID = -1;
+// GM yetkisi hesap (giriş kullanıcı adı) bazlıdır. Render'da GM_ACCOUNTS=kullaniciadi (birden fazlaysa virgülle).
+const GM_ACCOUNTS = new Set((process.env.GM_ACCOUNTS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean));
 const DASH_DURATION_MS = 380;
 const ROLL_DURATION_MS = 620;
 const DASH_COOLDOWN_MS = 1800;
@@ -550,38 +552,46 @@ function createGMItem(target, rawName, plus, quantity) {
   item.plus = plus;
   return item;
 }
+function findOnlinePlayer(name) {
+  const key = normalizeCommandText(name);
+  return [...players.values()].find(q => !q.isBot && normalizeCommandText(q.name) === key);
+}
 function handleGMCommand(sender, command) {
+  // Yetki sunucuda kontrol edilir: panel gizli olsa bile sahte mesaj gönderen biri komut çalıştıramaz.
+  if (!sender.isGM) { console.warn(`⚠ Yetkisiz GM komutu denemesi: ${sender.name}: ${String(command || '').slice(0, 80)}`); return; }
   const parts = String(command || '').trim().split(/\s+/);
-  if (parts[0] && parts[0].toLowerCase() === '/g') {
+  const cmd0 = (parts[0] || '').toLowerCase();
+  if (cmd0 === '/list') {
+    const names = [...players.values()].filter(q => !q.isBot).map(q => q.name);
+    return log(sender, `Çevrimiçi (${names.length}): ${names.join(', ')}`, '#9fe7ff');
+  }
+  if (cmd0 === '/g') {
     if (parts.length !== 3) return log(sender, 'Kullanım: /g Nick miktar  |  Örnek: /g Orc 50000', '#ff8888');
     const targetName = parts[1], amount = Number(parts[2]);
     if (!Number.isSafeInteger(amount) || amount < 1 || amount > 2000000000) return log(sender, 'Gold miktarı 1-2.000.000.000 arasında tam sayı olmalı.', '#ff8888');
-    const target = [...players.values()].find(player => normalizeCommandText(player.name) === normalizeCommandText(targetName));
-    if (!target) return log(sender, `Oyunda çevrimiçi '${targetName}' adlı karakter bulunamadı.`, '#ff8888');
-    if (target.id !== sender.id) return log(sender, 'Güvenlik: GM komutuyla yalnızca kendi karakterine gold verebilirsin.', '#ff8888');
+    const target = findOnlinePlayer(targetName);
+    if (!target) return log(sender, `Oyunda çevrimiçi '${targetName}' adlı karakter bulunamadı. (/list ile bakabilirsin)`, '#ff8888');
     target.coins = Math.min(2000000000, target.coins + amount);
-    persistPlayer(target); sendTo(target,{t:'shopCoins',coins:target.coins});
-    return log(sender, `GM: +${amount.toLocaleString('tr-TR')} coin eklendi. Yeni bakiye: ${target.coins.toLocaleString('tr-TR')}`, '#78f0a0');
+    persistPlayer(target); sendTo(target, { t: 'shopCoins', coins: target.coins });
+    console.log(`🛠 GM ${sender.name} → ${target.name}: +${amount} coin`);
+    if (target.id !== sender.id) log(target, `🎁 GM sana ${amount.toLocaleString('tr-TR')} coin gönderdi!`, '#ffd966');
+    return log(sender, `GM: ${target.name} oyuncusuna +${amount.toLocaleString('tr-TR')} coin eklendi. Yeni bakiye: ${target.coins.toLocaleString('tr-TR')}`, '#78f0a0');
   }
-  // Komut önekini ayır: /c Nick itemadı upgrade(+) adet
-  // Önceki sürüm /c ifadesini hedef karakter adı olarak okuyordu.
-  if (parts.length < 5 || parts[0].toLowerCase() !== '/c')
-    return log(sender, 'Kullanım: /c Nick itemadı upgrade(+) adet  |  Örnek: /c Orc raptor 8 1', '#ff8888');
+  // /c Nick itemadı upgrade(+) adet
+  const usage = 'Kullanım: /c Nick itemadı upgrade(+) adet  |  Örnek: /c Orc raptor 8 1';
+  if (parts.length < 5 || cmd0 !== '/c') return log(sender, usage, '#ff8888');
   parts.shift();
-  if (parts.length < 4)
-    return log(sender, 'Kullanım: /c Nick itemadı upgrade(+) adet  |  Örnek: /c Orc raptor 8 1', '#ff8888');
   const quantity = Number(parts.pop());
   const plus = Number(parts.pop());
   const targetName = parts.shift();
   const itemName = parts.join(' ');
+  if (!itemName) return log(sender, usage, '#ff8888');
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_STACK_SIZE)
     return log(sender, `Adet 1-${MAX_STACK_SIZE} arasında tam sayı olmalı.`, '#ff8888');
   if (!Number.isInteger(plus) || plus < 0 || plus > MAX_UPGRADE)
     return log(sender, `Upgrade seviyesi 0 ile +${MAX_UPGRADE} arasında olmalı.`, '#ff8888');
-  const target = [...players.values()].find(player => normalizeCommandText(player.name) === normalizeCommandText(targetName));
-  if (!target) return log(sender, `Oyunda çevrimiçi '${targetName}' adlı karakter bulunamadı.`, '#ff8888');
-  // Komut sadece komutu yazan GM'nin kendi karakterine item vermesine izin verir.
-  if (target.id !== sender.id) return log(sender, 'Güvenlik: GM komutuyla yalnızca kendi karakterine item verebilirsin.', '#ff8888');
+  const target = findOnlinePlayer(targetName);
+  if (!target) return log(sender, `Oyunda çevrimiçi '${targetName}' adlı karakter bulunamadı. (/list ile bakabilirsin)`, '#ff8888');
   const item = createGMItem(target, itemName, plus, quantity);
   if (!item) return log(sender, ` '${itemName}' tanınmadı. Raptor, Balta, Yay, HP Potu, Mana Potu, Upgrade Scroll veya Koruma Tılsımı deneyebilirsin.`, '#ff8888');
   if (item.error) return log(sender, item.error, '#ff8888');
@@ -589,7 +599,11 @@ function handleGMCommand(sender, command) {
     log(sender, 'Ekipmanlar tek adet verilir; adet değeri 1 olarak uygulandı.', '#ffd36b');
   const added = giveItem(target, item);
   persistPlayer(target);
-  if (added > 0) log(sender, `GM: ${item.name}${item.plus ? ` +${item.plus}` : ''} envanterine eklendi${STACKABLE_TYPES.has(item.type) ? ` (x${added})` : ''}.`, '#78f0a0');
+  if (added > 0) {
+    console.log(`🛠 GM ${sender.name} → ${target.name}: ${item.name}${item.plus ? ' +' + item.plus : ''} x${added}`);
+    if (target.id !== sender.id) log(target, `🎁 GM sana ${item.name}${item.plus ? ` +${item.plus}` : ''} gönderdi${STACKABLE_TYPES.has(item.type) ? ` (x${added})` : ''}!`, '#ffd966');
+    log(sender, `GM: ${target.name} oyuncusuna ${item.name}${item.plus ? ` +${item.plus}` : ''} verildi${STACKABLE_TYPES.has(item.type) ? ` (x${added})` : ''}.`, '#78f0a0');
+  } else log(sender, `${target.name} oyuncusunun çantası dolu, item verilemedi.`, '#ff8888');
 }
 
 // ---------- Statik dosya sunucusu ----------
@@ -1145,7 +1159,7 @@ function makePlayer(ws, account, character) {
   const d = character.data || {};
   const id = nextId++;
   const p = {
-    id, ws, accountId:account.id, characterId:character.id, map:(d.map === 'winter' ? 'winter' : 'main'),
+    id, ws, accountId:account.id, characterId:character.id, isGM:GM_ACCOUNTS.has(account.username), map:(d.map === 'winter' ? 'winter' : 'main'),
     name:d.name || character.name, classType:d.classType || character.classType || 'warrior', color:d.color ?? character.color ?? Math.floor(Math.random()*0xffffff),
     x:(Number.isFinite(d.x) && Math.hypot(d.x,d.z||0)>1)?d.x: TOWN_X, z:(Number.isFinite(d.z) && Math.hypot(d.x||0,d.z)>1)?d.z: TOWN_Z, dx:0, dz:0, faceDx:0, faceDz:1, dashUntil:0, dashStart:0, dashDx:0, dashDz:1, rollUntil:0, rollStart:0, rollDx:0, rollDz:1, shiftNextRoll:false, dashReadyAt:0,
     lvl:d.lvl || 1, exp:d.exp || 0, coins:d.coins || 0, maxHp:maxHpFor(d.lvl || 1), hp:d.hp ?? maxHpFor(d.lvl || 1),
@@ -1171,7 +1185,7 @@ function makePlayer(ws, account, character) {
   syncPotionCounts(p);
   recalc(p); p.hp = Math.min(p.hp,p.maxHp); p.mana = Math.min(p.mana,p.maxMana);
   players.set(id,p);
-  ws.send(JSON.stringify({t:'welcome',id,name:p.name,classType:p.classType}));
+  ws.send(JSON.stringify({t:'welcome',id,name:p.name,classType:p.classType,gm:!!p.isGM}));
   sendInv(p); sendTo(p,{t:'ammo',arrows:p.arrows});
   return p;
 }
@@ -1289,7 +1303,7 @@ wss.on('connection', (ws) => {
       }
       const p = ws.playerId ? players.get(ws.playerId) : null;
       if (!p) return;
-      if (m.t === 'gmCommand' && !p.dead) {
+      if (m.t === 'gmCommand') {
         handleGMCommand(p, m.command);
       } else if (m.t === 'openShop' && !p.dead) {
         openSundriest(p);
