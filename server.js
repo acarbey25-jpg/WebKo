@@ -218,6 +218,30 @@ function potionCounts(p) {
 }
 function syncPotionCounts(p) { p.pots = potionCounts(p); }
 const MAX_STACK_SIZE = 999;
+
+function botItemScore(item) {
+  if (!item || !SLOTS_FOR[item.type]) return -1;
+  return (Number(item.atk)||0)*2 + (Number(item.def)||0)*1.6 + (Number(item.hp)||0)*0.035 + (Number(item.mp)||0)*0.025 + (Number(item.plus)||0)*2 + (Number(item.rarity)||0)*0.8;
+}
+function botAutoEquip(bot) {
+  if (!bot || !bot.isBot) return;
+  for (let i=0;i<bot.bag.length;i++) {
+    const item=bot.bag[i]; if (!item || !SLOTS_FOR[item.type]) continue;
+    if ((bot.classType==='warrior' && ['bow','crossbow'].includes(item.type)) || (bot.classType==='archer' && ['weapon','raptor'].includes(item.type))) continue;
+    const slots=SLOTS_FOR[item.type];
+    let bestSlot=null, bestOld=-1;
+    for (const slot of slots) {
+      const old=bot.equip[slot]; const score=old ? botItemScore(old) : -1;
+      if (!bestSlot || score<bestOld) { bestSlot=slot; bestOld=score; }
+    }
+    if (botItemScore(item)>bestOld) {
+      const old=bot.equip[bestSlot]||null;
+      bot.equip[bestSlot]=item; bot.bag[i]=old;
+      recalc(bot);
+      log(bot, `🤖 Daha güçlü eşya kuşanıldı: ${item.name}`, '#7ee7d8');
+    }
+  }
+}
 function giveItem(p, item) {
   // Malzemeler ve iksirler aynı türde olduklarında 999'luk yığınlara bölünür.
   if (STACKABLE_TYPES.has(item.type)) {
@@ -875,6 +899,12 @@ wss.on('connection', (ws) => {
       else if (m.t === 'move') { moveItem(p,Number(m.from),Number(m.to)); persistPlayer(p); }
       else if (m.t === 'sell') { sellItem(p,Number(m.from)); persistPlayer(p); }
       else if (m.t === 'skill' && !p.dead) useSkill(p,Number(m.n),Date.now());
+      else if (m.t === 'inspect') {
+        const target = players.get(Number(m.id));
+        if (!target || target.map !== p.map || target.id === p.id) return;
+        const safeItem = (it) => it ? ({ name:it.name, type:it.type, rarity:it.rarity, plus:it.plus||0, atk:it.atk||0, def:it.def||0, hp:it.hp||0, mp:it.mp||0, qty:it.qty||1 }) : null;
+        sendTo(p, { t:'inspect', player:{ id:target.id, name:target.name, classType:target.classType, lvl:target.lvl, hp:Math.round(target.hp), maxHp:target.maxHp, mana:Math.floor(target.mana), maxMana:target.maxMana, map:target.map, isBot:!!target.isBot, coins:target.coins, equip:Object.fromEntries(ALL_SLOTS.map(slot=>[slot,safeItem(target.equip[slot])])), bag:target.bag.map(safeItem), bonus:target.bonus } });
+      }
       else if (m.t === 'target') { const mob=mobs[m.id]; p.targetId=(mob&&mob.alive&&!p.dead&&mob.map===p.map)?mob.id:null; }
     } catch (e) { console.error('WS mesaj hatası:',e.message); }
   });
