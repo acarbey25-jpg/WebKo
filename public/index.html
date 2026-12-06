@@ -6,8 +6,8 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: sans-serif; user-select: none; }
   .panel { position: fixed; color: #fff; font-size: 14px; text-shadow: 0 0 3px #000; }
-  #help { left: 10px; bottom: 140px; max-width: 380px; font-size: 12px; line-height: 1.4; opacity: .85; }
-  #fpsMeter { position: fixed; top: 10px; right: 10px; z-index: 30; min-width: 118px;
+  #help { display:none; }
+  #fpsMeter { position: fixed; top: 42px; right: 10px; z-index: 30; min-width: 118px;
     padding: 7px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 7px;
     background: rgba(8,16,10,.78); color: #b9f6c5; font:  bold 12px/1.45 monospace;
     box-shadow: 0 2px 10px rgba(0,0,0,.28); pointer-events: none; }
@@ -16,8 +16,7 @@
   .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; }
   .bar .fill.hp { background: #c0392b; } .bar .fill.mp { background: #2d7be5; } .bar .fill.xp { background: #b8962e; }
   .bar span { position: relative; font-size: 11px; line-height: 16px; padding-left: 6px; }
-  #log { left: 10px; bottom: 10px; width: 380px; height: 120px; font-size: 13px; overflow: hidden;
-         display: flex; flex-direction: column; justify-content: flex-end; }
+  #log { left: calc(20px + clamp(210px, 32vw, 340px)); bottom: 10px; width: clamp(210px, 32vw, 340px); height: 195px; box-sizing:border-box; padding:8px; font-size:12px; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; border:2px solid rgba(167,137,73,.75); border-radius:10px; background:rgba(8,14,20,.55); box-shadow:0 4px 16px #0009; }
   #targetBox { top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.5);
                padding: 6px 14px; border-radius: 6px; display: none; text-align: center; }
   #dead { top: 40%; left: 50%; transform: translate(-50%,-50%); font-size: 40px; color: #ff4d4d; display: none; }
@@ -118,10 +117,14 @@
   #inspectBagGrid { display:grid; grid-template-columns:repeat(6,46px); grid-auto-rows:46px; gap:4px; margin-top:6px; }
   #inspectStats { flex:1; font-size:12px; line-height:1.75; }
 
-  #minimapBox { position:fixed; right:10px; bottom:10px; z-index:24; width:170px; border:2px solid #a78949; border-radius:10px; background:rgba(8,14,20,.82); box-shadow:0 4px 16px #0009; overflow:hidden; pointer-events:none; }
-  #minimapTitle { font-size:11px; color:#ffdc91; text-align:center; padding:3px 0; background:rgba(0,0,0,.5); white-space:nowrap; }
+  #minimapBox { position:fixed; right:10px; bottom:10px; z-index:24; width:170px; border:2px solid #a78949; border-radius:10px; background:rgba(8,14,20,.82); box-shadow:0 4px 16px #0009; overflow:hidden; pointer-events:auto; }
+  #minimapHead { display:flex; align-items:center; justify-content:space-between; gap:5px; padding:3px 5px; background:rgba(0,0,0,.5); }
+  #minimapTitle { flex:1; min-width:0; font-size:11px; color:#ffdc91; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #minimapToggle { border:1px solid #8e7540; border-radius:4px; background:#252b30; color:#ffdc91; font-size:11px; padding:1px 6px; cursor:pointer; }
+  #minimapBox.collapsed #minimap { display:none; }
   #minimap { display:block; width:170px; height:170px; }
-  #chatBox { position:fixed; right:194px; bottom:10px; z-index:24; width:clamp(220px,calc(100vw - 820px),340px); height:195px; display:flex; flex-direction:column; border:2px solid rgba(167,137,73,.75); border-radius:10px; background:rgba(8,14,20,.55); box-shadow:0 4px 16px #0009; overflow:hidden; }
+  #chatBox { position:fixed; left:10px; right:auto; bottom:10px; z-index:24; width:clamp(210px,32vw,340px); height:195px; display:flex; flex-direction:column; border:2px solid rgba(167,137,73,.75); border-radius:10px; background:rgba(8,14,20,.55); box-shadow:0 4px 16px #0009; overflow:hidden; }
+  #fpsToggle { position:fixed; top:10px; right:10px; z-index:31; width:25px; height:25px; border:1px solid rgba(167,137,73,.8); border-radius:6px; background:rgba(8,16,10,.85); color:#b9f6c5; cursor:pointer; }
   #chatLog { flex:1; overflow-y:auto; padding:6px 8px; font-size:12px; line-height:1.4; color:#fff; text-shadow:0 1px 2px #000; word-break:break-word; scrollbar-width:thin; user-select:text; }
   #chatLog .cl { margin:1px 0; }
   #chatLog .cn { cursor:pointer; }
@@ -134,8 +137,7 @@
 </head>
 <body>
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
-<div id="fpsMeter">FPS: --<br>Çizim: --</div>
-<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık / Z: hedef seç (tekrar Z: sıradaki) · R: hedefe koş + vur · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç · H: bu yardımı gizle · M: mini harita · Enter: sohbet</div>
+<button id="fpsToggle" type="button" title="FPS göstergesini aç/kapat" aria-label="FPS göstergesini aç/kapat">◉</button><div id="fpsMeter">FPS: --</div>
 <div id="targetBox" class="panel"></div>
 <div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button><button id="playerPartyBtn" type="button" title="Party'ye davet et" style="display:none">🤝 Party'ye Davet</button></div>
 <div id="partyPanel"></div>
@@ -166,7 +168,7 @@
 <div id="upgradeOverlay"><div class="upgrade-card"><h2>⚒ ANVIL ⚒</h2><div class="sub">Eşyanı seç, scroll kullan ve şansını dene.</div><label>Yükseltilecek eşya</label><select id="upgradeItem"></select><label>Upgrade Scroll</label><select id="upgradeScroll"></select><label>Koruma Tılsımı (isteğe bağlı)</label><select id="upgradeCharm"></select><div id="upgradeChance">Başarı oranı: --</div><div id="upgradeWarning">Koruma Tılsımı seçmezsen başarısızlıkta eşya tamamen yanar. Tılsım seçersen başarısızlıkta eşya korunur; tılsım tüketilir.</div><div class="upgrade-actions"><button id="upgradeClose" style="background:#303943;border-color:#66717d">Kapat</button><button id="upgradeDo">YÜKSELT</button></div></div></div>
 <div id="portalPanel"><h3>TELEPORT</h3><div class="sub">Gitmek istediğin haritaya çift tıkla</div><div id="portalList"></div><button id="portalClose">Kapat</button></div>
 <div id="mapBanner"></div>
-<div id="minimapBox"><div id="minimapTitle">Harita</div><canvas id="minimap" width="170" height="170"></canvas></div>
+<div id="minimapBox"><div id="minimapHead"><div id="minimapTitle">Harita</div><button id="minimapToggle" type="button" title="Haritayı küçült">⌄</button></div><canvas id="minimap" width="170" height="170"></canvas></div>
 <div id="chatBox"><div id="chatLog"></div><div id="chatBar"><button id="chatChBtn" type="button" title="Kanal değiştir (Tab)">Genel</button><input id="chatInput" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter: yaz · /w Nick mesaj"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -2365,7 +2367,6 @@ addEventListener('keydown', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (ws.readyState === 1) ws.send(JSON.stringify({t:'dash'})); }
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && myId !== null) { e.preventDefault(); $('chatInput').focus(); return; }
   if (e.code === 'KeyI') toggleInv();
-  if (e.code === 'KeyH') $('help').style.display = $('help').style.display === 'none' ? '' : 'none';
   if (e.code === 'KeyM') { mmVisible = !mmVisible; $('minimapBox').style.display = mmVisible ? 'block' : 'none'; }
   if ((e.code === 'KeyZ' || e.code === 'KeyR') && ws.readyState === 1) {
     $('playerTargetBox').style.display = 'none'; selectedPlayerId = null;
@@ -2543,6 +2544,24 @@ $('chatLog').addEventListener('click', (e) => {
 renderer.domElement.addEventListener('mousedown', () => $('chatInput').blur());
 cycleChatChannel(); cycleChatChannel(); cycleChatChannel();   // başlangıç rengini Genel'e ayarla
 
+// HUD kontrolleri
+const fpsToggle = $('fpsToggle');
+const fpsDisplay = $('fpsMeter');
+let fpsVisible = true;
+if (fpsToggle && fpsDisplay) fpsToggle.addEventListener('click', () => {
+  fpsVisible = !fpsVisible;
+  fpsDisplay.style.display = fpsVisible ? 'block' : 'none';
+  fpsToggle.textContent = fpsVisible ? '◉' : '◎';
+  fpsToggle.title = fpsVisible ? 'FPS göstergesini gizle' : 'FPS göstergesini göster';
+});
+const minimapToggle = $('minimapToggle');
+if (minimapToggle) minimapToggle.addEventListener('click', () => {
+  const box = $('minimapBox');
+  const collapsed = box.classList.toggle('collapsed');
+  minimapToggle.textContent = collapsed ? '⌃' : '⌄';
+  minimapToggle.title = collapsed ? 'Haritayı aç' : 'Haritayı küçült';
+});
+
 // ---------- Döngü ----------
 const clock = new THREE.Clock();
 const fpsMeter = document.getElementById('fpsMeter');
@@ -2617,10 +2636,8 @@ function loop() {
   const fpsNow = performance.now();
   if (fpsNow - fpsSampleStart >= 500) {
     const fps = Math.round(fpsFrames * 1000 / (fpsNow - fpsSampleStart));
-    const calls = renderer.info.render.calls;
-    const tris = renderer.info.render.triangles;
     if (fpsMeter) {
-      fpsMeter.innerHTML = `FPS: ${fps}<br>Draw call: ${calls}<br>Üçgen: ${tris.toLocaleString('tr-TR')}`;
+      fpsMeter.textContent = `FPS: ${fps}`;
       fpsMeter.style.color = fps >= 50 ? '#b9f6c5' : fps >= 30 ? '#ffe08a' : '#ff9b9b';
     }
     fpsFrames = 0; fpsSampleStart = fpsNow;
