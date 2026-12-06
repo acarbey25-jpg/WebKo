@@ -90,12 +90,31 @@
   .portal-dest small { display:block; font-weight:normal; font-size:11px; color:#8fb0c4; margin-top:3px; }
   #portalClose { margin-top:6px; padding:7px 14px; border:1px solid #66717d; border-radius:6px; background:#263442; color:#fff; cursor:pointer; }
   #mapBanner { position:fixed; left:50%; top:70px; transform:translateX(-50%); z-index:44; padding:8px 24px; border-radius:10px; background:rgba(10,20,30,.72); color:#dff3ff; font:bold 20px sans-serif; letter-spacing:3px; pointer-events:none; opacity:0; transition:opacity .5s; }
+
+  #playerTargetBox { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:32; display:none; min-width:210px; padding:9px 13px; border:1px solid #a78949; border-radius:9px; background:rgba(12,17,23,.92); color:#fff; text-align:center; box-shadow:0 8px 24px #0009; }
+  #playerTargetBox .pt-sub { color:#c6cbd2; font-size:12px; margin-top:3px; }
+  #playerTargetBox button { margin-left:9px; padding:4px 9px; border:1px solid #79b9d6; border-radius:6px; background:#18384a; color:#dff6ff; cursor:pointer; }
+  #inspectOverlay { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; padding:14px; background:#000b; }
+  #inspectCard { width:min(620px,96vw); max-height:88vh; overflow:auto; padding:16px; border:1px solid #a78949; border-radius:12px; background:linear-gradient(145deg,#202a34,#111820); color:#f4f0e7; box-shadow:0 18px 55px #000c; }
+  #inspectHead { display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid #53606a; padding-bottom:10px; margin-bottom:12px; }
+  #inspectHead h3 { margin:0; color:#ffdc91; }
+  #inspectClose { border:1px solid #65717c; border-radius:6px; background:#303943; color:#fff; padding:6px 10px; cursor:pointer; }
+  .inspect-meta { color:#b9c6d3; font-size:12px; margin-top:4px; }
+  .inspect-section { margin:12px 0 6px; color:#ffdc91; font-weight:bold; }
+  .inspect-equip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .inspect-bag { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
+  .inspect-item { min-height:45px; padding:7px 6px; border:1px solid #53606a; border-radius:7px; background:#18222b; font-size:11px; overflow-wrap:anywhere; }
+  .inspect-item b { display:block; color:#fff; font-size:12px; margin-bottom:3px; }
+  .inspect-empty { color:#78838d; opacity:.8; }
+  @media(max-width:520px){ .inspect-equip{grid-template-columns:repeat(2,minmax(0,1fr));}.inspect-bag{grid-template-columns:repeat(4,minmax(0,1fr));} }
+
 </style>
 </head>
 <body>
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
 <div id="fpsMeter">FPS: --<br>Çizim: --</div>\n<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık: hedef seç · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç</div>
 <div id="targetBox" class="panel"></div>
+<div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button></div>
 <div id="dead" class="panel">ÖLDÜN</div>
 <div id="stats" class="panel">...</div>
 <div id="log" class="panel"></div>
@@ -111,6 +130,7 @@
   <div class="inv-title">Çanta (24)</div>
   <div id="bagGrid"></div>
 </div>
+<div id="inspectOverlay"><div id="inspectCard"><div id="inspectHead"><div><h3 id="inspectName">Oyuncu</h3><div class="inspect-meta" id="inspectMeta"></div></div><button id="inspectClose" type="button">Kapat ✕</button></div><div class="inspect-section">Giydiği Eşyalar</div><div class="inspect-equip" id="inspectEquip"></div><div class="inspect-section">Çanta Envanteri</div><div class="inspect-bag" id="inspectBag"></div></div></div>
 <div id="tooltip"></div>
 <div id="shopOverlay"><div class="shop-card"><div class="shop-head"><h2>🧙 SUNDRIEST</h2><span id="shopCoins">💰 0</span></div><div style="color:#b9b2a3;font-size:12px;margin-bottom:8px">İhtiyacın olan malzemeleri buradan satın alabilirsin.</div><div id="shopItems"></div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="shop-close" id="shopClose">Kapat</button></div></div></div>
 <div id="upgradeOverlay"><div class="upgrade-card"><h2>⚒ ANVIL ⚒</h2><div class="sub">Eşyanı seç, scroll kullan ve şansını dene.</div><label>Yükseltilecek eşya</label><select id="upgradeItem"></select><label>Upgrade Scroll</label><select id="upgradeScroll"></select><label>Koruma Tılsımı (isteğe bağlı)</label><select id="upgradeCharm"></select><div id="upgradeChance">Başarı oranı: --</div><div id="upgradeWarning">Koruma Tılsımı seçmezsen başarısızlıkta eşya tamamen yanar. Tılsım seçersen başarısızlıkta eşya korunur; tılsım tüketilir.</div><div class="upgrade-actions"><button id="upgradeClose" style="background:#303943;border-color:#66717d">Kapat</button><button id="upgradeDo">YÜKSELT</button></div></div></div>
@@ -837,7 +857,7 @@ function mobColor(kind, lvl) {
 // ---------- Varlıklar (oyuncular + mob'lar) ----------
 const ents = new Map();   // 'p1' / 'm3' -> {...}
 const mobBodies = [];
-let lastMobs = [];
+let lastMobs = [], lastPlayers = [], selectedPlayerId = null;
 let myId = null, myState = null;
 
 // Harici okçu modeli: GLB bir kez yüklenir, her okçu için iskelet güvenli şekilde klonlanır.
@@ -1936,6 +1956,39 @@ function toggleInv(force) {
 $('invClose').addEventListener('click', () => toggleInv(false));
 renderInv();
 
+
+// ---------- Oyuncu inceleme ----------
+function escapeInspectText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function showPlayerTarget(player) {
+  selectedPlayerId = player.id;
+  $('playerTargetName').textContent = player.name;
+  $('playerTargetInfo').textContent = `${player.classType === 'archer' ? 'Okçu' : 'Savaşçı'} · Lv ${player.lvl}`;
+  $('playerTargetBox').style.display = 'block';
+  $('targetBox').style.display = 'none';
+}
+function renderPlayerInspect(player) {
+  const slots = {weaponL:'Sol El',weaponR:'Sağ El',head:'Kafa',arms:'Kol',chest:'Göğüslük',legs:'Donluk',feet:'Ayaklık',ring1:'Yüzük 1',ring2:'Yüzük 2',earring1:'Küpe 1',earring2:'Küpe 2',necklace:'Kolye',belt:'Kemer'};
+  const itemHtml = (item, label) => {
+    if (!item) return `<div class="inspect-item inspect-empty"><b>${escapeInspectText(label)}</b>Boş</div>`;
+    const plus = Number(item.plus) > 0 ? ` +${Number(item.plus)}` : '';
+    const qty = Number(item.qty) > 1 ? ` ×${Number(item.qty)}` : '';
+    const rarity = ['Common','Uncommon','Rare','Legend'][Number(item.rarity)] || 'Eşya';
+    return `<div class="inspect-item"><b>${escapeInspectText(label)}</b>${escapeInspectText(item.name || item.type)}${plus}${qty}<div class="inspect-meta">${escapeInspectText(rarity)} · ATK ${Number(item.atk)||0} · DEF ${Number(item.def)||0}</div></div>`;
+  };
+  $('inspectName').textContent = player.name || 'Oyuncu';
+  $('inspectMeta').textContent = `${player.classType === 'archer' ? 'Okçu' : 'Savaşçı'} · Lv ${player.lvl} · ${player.map === 'winter' ? 'Kış Toprakları' : 'Başlangıç Bölgesi'} · HP ${player.hp}/${player.maxHp}`;
+  $('inspectEquip').innerHTML = Object.entries(slots).map(([slot,label]) => itemHtml(player.equip?.[slot],label)).join('');
+  $('inspectBag').innerHTML = (player.bag || []).map((item,i) => itemHtml(item,`Çanta ${i+1}`)).join('');
+  $('inspectOverlay').style.display = 'flex';
+}
+$('playerInspectBtn').addEventListener('click', () => {
+  if (selectedPlayerId !== null && ws.readyState === 1) ws.send(JSON.stringify({t:'inspect',id:selectedPlayerId}));
+});
+$('inspectClose').addEventListener('click', () => { $('inspectOverlay').style.display='none'; });
+$('inspectOverlay').addEventListener('mousedown', e => { if (e.target === $('inspectOverlay')) $('inspectOverlay').style.display='none'; });
+
 // ---------- Hesap / karakter ekranı ----------
 let selectedClass = 'warrior';
 function authMessage(text, error=true){ $('authMsg').textContent=text||''; $('authMsg').style.color=error?'#ffb4a8':'#a8e6b0'; }
@@ -1957,6 +2010,8 @@ ws.onmessage = (ev) => {
     myId = m.id; $('authScreen').style.display='none';
   } else if (m.t === 'inv') {
     inv = m; renderInv();
+  } else if (m.t === 'inspect') {
+    renderPlayerInspect(m.player);
   } else if (m.t === 'shopOpen') {
     renderShop(m);
   } else if (m.t === 'shopCoins') {
@@ -1984,9 +2039,12 @@ ws.onmessage = (ev) => {
       }
     }
     const seen = new Set();
+    lastPlayers = m.players;
     for (const p of m.players) {
       const key = 'p' + p.id;
       const e = ents.get(key) || createEnt(key, p, false);
+      e.group.userData.playerId = p.id;
+      e.group.traverse(obj => { if (obj.isMesh) obj.userData.playerId = p.id; });
       e.target.set(p.x, 0, p.z);
       e.dashAmount = THREE.MathUtils.lerp(e.dashAmount, p.dash ? 1 : 0, 0.32);
       e.rollProgress = 0;
@@ -2079,6 +2137,11 @@ ws.onmessage = (ev) => {
         }
       }
       if (p.id === myId) myState = p;
+    }
+    if (selectedPlayerId !== null) {
+      const selected = m.players.find(pp => pp.id === selectedPlayerId);
+      if (selected) showPlayerTarget(selected);
+      else { selectedPlayerId = null; $('playerTargetBox').style.display = 'none'; }
     }
     lastMobs = m.mobs;
     bossSkillVisual = m.bossSkill || null;
@@ -2219,7 +2282,7 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   const mouse = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(mouse, camera);
-  if ($('shopOverlay').style.display === 'flex') return;
+  if ($('shopOverlay').style.display === 'flex' || $('inspectOverlay').style.display === 'flex') return;
   if (currentMap !== 'winter') {   // Sundriest ve Anvil yalnızca ana haritada
     const vendorHit = raycaster.intersectObject(sundriestHit, false)[0];
     if (vendorHit) { ws.send(JSON.stringify({t:'openShop'})); return; }
@@ -2229,8 +2292,20 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   const portalHit = raycaster.intersectObject(currentMap === 'winter' ? winterPortalHit : mainPortalHit, false)[0];
   if (portalHit) { ws.send(JSON.stringify({t:'openPortal'})); return; }
   if ($('upgradeOverlay').style.display === 'flex') return;
+  const playerMeshes = [];
+  for (const [key, ent] of ents) {
+    if (!key.startsWith('p') || key === 'p' + myId || !ent.group.visible) continue;
+    ent.group.traverse(obj => { if (obj.isMesh && obj.visible) playerMeshes.push(obj); });
+  }
+  const playerHit = raycaster.intersectObjects(playerMeshes, false)[0];
+  if (playerHit) {
+    const player = lastPlayers.find(pp => pp.id === playerHit.object.userData.playerId);
+    if (player) { showPlayerTarget(player); return; }
+  }
   const visible = mobBodies.filter((b) => b.parent && b.parent.visible);
   const hit = raycaster.intersectObjects(visible, false)[0];
+  $('playerTargetBox').style.display = 'none';
+  selectedPlayerId = null;
   ws.send(JSON.stringify({ t: 'target', id: hit ? hit.object.userData.mobId : null }));
 });
 
