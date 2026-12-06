@@ -39,6 +39,18 @@
   #eqGrid { display: grid; grid-template-columns: repeat(3, 46px); grid-auto-rows: 46px; gap: 4px; }
   #bagGrid { display: grid; grid-template-columns: repeat(6, 46px); grid-auto-rows: 46px; gap: 4px; margin-top: 6px; }
   .inv-title { margin-top: 10px; font-size: 12px; color: #bbb; }
+  #bagTools { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; }
+  #bagTools .inv-title { margin:0; }
+  #sellDrop { min-width:104px; box-sizing:border-box; padding:8px 12px; text-align:center; border:2px dashed #bd5555; border-radius:7px; color:#ffb0a8; background:rgba(110,25,25,.22); font-weight:800; letter-spacing:1px; transition:.15s; }
+  #sellDrop.drag-over { border-color:#ffcf70; color:#ffe09a; background:rgba(130,90,20,.4); transform:scale(1.04); }
+  #sellDrop small { display:block; margin-top:2px; font-size:9px; font-weight:normal; letter-spacing:0; color:#c9a4a0; }
+  #sellConfirm { position:fixed; inset:0; z-index:80; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.68); color:#fff; }
+  #sellConfirm .sell-card { width:min(290px,calc(100vw - 36px)); padding:16px; text-align:center; border:2px solid #a78949; border-radius:11px; background:linear-gradient(145deg,#29251f,#111820); box-shadow:0 14px 45px #000b; }
+  #sellConfirmName { margin:9px 0 5px; color:#ffd36b; font-weight:bold; }
+  #sellConfirmPrice { color:#a9e6ad; font-size:12px; margin-bottom:14px; }
+  .sell-actions { display:flex; gap:8px; }
+  .sell-actions button { flex:1; padding:8px; border-radius:6px; border:1px solid #9b854b; color:#fff; background:#70501e; cursor:pointer; }
+  .sell-actions #sellCancel { background:#303943; border-color:#66717d; }
   .islot { position:relative; box-sizing: border-box; width: 46px; height: 46px; border: 2px solid #555; border-radius: 6px; background: #1b1b1f;
            display: flex; align-items: center; justify-content: center; font-size: 22px; }
   .islot .ph { font-size: 9px; color: #777; text-align: center; pointer-events: none; }
@@ -154,9 +166,10 @@
 <div id="inv">
   <div class="inv-head"><b>Envanter</b><span>💰 <span id="invCoins">0</span></span><span class="x" id="invClose">✕</span></div>
   <div class="inv-top"><div id="eqGrid"></div><div id="eqStats"></div></div>
-  <div class="inv-title">Çanta (24)</div>
+  <div id="bagTools"><div class="inv-title">Çanta (24)</div><div id="sellDrop">SELL<small>Itemi buraya sürükle</small></div></div>
   <div id="bagGrid"></div>
 </div>
+<div id="sellConfirm"><div class="sell-card"><div style="font-size:22px">💰</div><div id="sellConfirmName"></div><div>İtemi satmak istiyor musun ?</div><div id="sellConfirmPrice"></div><div class="sell-actions"><button id="sellCancel" type="button">Hayır</button><button id="sellAccept" type="button">Evet</button></div></div></div>
 <div id="inspectOverlay"><div id="inspectCard">
   <div id="inspectHead"><div><h3 id="inspectName">Oyuncu</h3><div class="inspect-meta" id="inspectMeta"></div></div><button id="inspectClose" type="button">✕</button></div>
   <div class="inv-top"><div id="inspectEqGrid"></div><div id="inspectStats"></div></div>
@@ -1865,7 +1878,7 @@ function itemTip(it, kind) {
   if (it.type === 'upgradeScroll') h += `<div class="dim">Anvil'de silah ve zırh yükseltmek için kullanılır. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   if (it.type === 'protectionCharm') h += `<div class="dim">Upgrade başarısız olursa itemin yanmasını önler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   h += kind === 'bag'
-    ? (['hpPotion','mpPotion'].includes(it.type) ? `<div class="dim" style="margin-top:4px">Kısayol: ${it.type === 'hpPotion' ? '2' : '3'} · Sağ tık: sat (${it.price} coin)</div>` : `<div class="dim" style="margin-top:4px">Çift tık: tak · Sağ tık: sat (${it.price} coin)</div>`) + `<div class="dim">Çantadaki itemin bonusları, itemi taktığında karakter statlarına eklenir.</div>`
+    ? (['hpPotion','mpPotion'].includes(it.type) ? `<div class="dim" style="margin-top:4px">Kısayol: ${it.type === 'hpPotion' ? '2' : '3'} · Satmak için SELL alanına sürükle</div>` : `<div class="dim" style="margin-top:4px">Çift tık: tak · Satmak için SELL alanına sürükle</div>`) + `<div class="dim">Çantadaki itemin bonusları, itemi taktığında karakter statlarına eklenir.</div>`
     : kind === 'inspect' ? '' : `<div class="dim" style="margin-top:4px">Çift tık: çıkar</div>`;
   return h;
 }
@@ -1881,14 +1894,8 @@ function wireSlot(el, kind, key) {
     tip.style.display = 'none';
     ws.send(JSON.stringify(kind === 'bag' ? { t: 'equip', from: key } : { t: 'unequip', slot: key }));
   });
-  el.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    const it = getItem(kind, key);
-    if (kind !== 'bag' || !it) return;
-    if (it.rarity >= 2 && !confirm(`${it.name} (${RARITY[it.rarity].name}) satılsın mı? (+${it.price} coin)`)) return;
-    tip.style.display = 'none';
-    ws.send(JSON.stringify({ t: 'sell', from: key }));
-  });
+  // Sağ tık artık satış yapmaz; satış yalnızca SELL alanına sürükleyerek yapılır.
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.draggable = true;
   el.addEventListener('dragstart', (e) => {
     if (!getItem(kind, key)) { e.preventDefault(); return; }
@@ -1915,6 +1922,35 @@ for (let i = 0; i < BAG_SIZE; i++) {
   d.className = 'islot'; bagEls.push(d); wireSlot(d, 'bag', i);
   $('bagGrid').appendChild(d);
 }
+
+// SELL alanına bırakılan item için önce kullanıcı onayı alınır.
+let pendingSellIndex = null;
+const sellDrop = $('sellDrop');
+const sellConfirm = $('sellConfirm');
+sellDrop.addEventListener('dragover', (e) => { e.preventDefault(); sellDrop.classList.add('drag-over'); });
+sellDrop.addEventListener('dragleave', (e) => { if (!sellDrop.contains(e.relatedTarget)) sellDrop.classList.remove('drag-over'); });
+sellDrop.addEventListener('drop', (e) => {
+  e.preventDefault(); e.stopPropagation(); sellDrop.classList.remove('drag-over');
+  let src; try { src = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (err) { return; }
+  if (src.kind !== 'bag') return;
+  const idx = Number(src.key), it = inv.bag[idx];
+  if (!Number.isInteger(idx) || idx < 0 || idx >= BAG_SIZE || !it) return;
+  pendingSellIndex = idx;
+  const quantity = ['upgradeScroll','protectionCharm','hpPotion','mpPotion'].includes(it.type) ? Math.max(1, Number(it.qty) || 1) : 1;
+  $('sellConfirmName').textContent = `${it.name}${it.plus ? ' +' + it.plus : ''}${quantity > 1 ? ' x' + quantity : ''}`;
+  $('sellConfirmPrice').textContent = `Satış bedeli: ${Number(it.price || 0) * quantity} coin`;
+  tip.style.display = 'none';
+  sellConfirm.style.display = 'flex';
+});
+function closeSellConfirm() { sellConfirm.style.display = 'none'; pendingSellIndex = null; }
+$('sellCancel').addEventListener('click', closeSellConfirm);
+$('sellAccept').addEventListener('click', () => {
+  if (pendingSellIndex === null || !inv.bag[pendingSellIndex]) { closeSellConfirm(); return; }
+  const from = pendingSellIndex;
+  closeSellConfirm();
+  ws.send(JSON.stringify({ t: 'sell', from }));
+});
+sellConfirm.addEventListener('click', (e) => { if (e.target === sellConfirm) closeSellConfirm(); });
 
 function paintSlot(el, it, placeholder) {
   if (it) {
