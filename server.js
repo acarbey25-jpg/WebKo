@@ -55,7 +55,18 @@ const ATTACK_CD = 1000;
 const AGGRO_RANGE = 9;
 const SKILL1_MANA = 15;
 const ARCHER_SKILL_MANA = 20;      // 1 tuşu: Güçlü Vuruş
-const CD = { 1: 2500, 2: 5000, 3: 5000 };
+const CD = { 1: 2500, 2: 5000, 3: 5000, 4: 6000 };
+// 4. tuş: her sınıfın kendi özel yeteneği (Savaşçı: Hücum, Okçu: Geri Atılma, Rahip: Şifa)
+const SKILL4_CD = { warrior: 8000, archer: 7000, priest: 6000 };
+const SKILL4_MANA = { warrior: 20, archer: 15, priest: 25 };
+const PRIEST_RANGE = 6.5;              // Rahip menzili (uzaktan büyü)
+const PRIEST_SKILL_MANA = 18;          // Rahip 1 tuşu: Kutsal Ok
+const PRIEST_HEAL_RANGE = 22;          // Şifa: bu mesafedeki party üyelerine ulaşır
+const PRIEST_HEAL_RATIO = 0.20;        // Şifa: hedefin max canının %20'si
+const CHARGE_RANGE = 14, CHARGE_SPEED = 28, CHARGE_MAX_MS = 900, CHARGE_MULT = 2.2;   // Savaşçı Hücum
+const KNOCK_SPEED = 20, KNOCK_MS = 300;                                               // moba savurma
+const BACKSTEP_MS = 450, BACKSTEP_BOOST = 18;                                         // Okçu geri atılma (~8 birim)
+const rangeOf = (p) => p.classType === 'archer' ? ARCHER_RANGE : p.classType === 'priest' ? PRIEST_RANGE : ATTACK_RANGE;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const randInt = (a, b) => Math.floor(rand(a, b + 1));
@@ -75,16 +86,19 @@ const SELL_BASE = [4, 12, 40, 160];
 
 // Hangi eşya türü hangi slota takılır (boşsa ilk sıradaki seçilir)
 const SLOTS_FOR = {
-  weapon: ['weaponR', 'weaponL'], raptor: ['weaponR'], bow: ['weaponR'], crossbow: ['weaponR'], head: ['head'], arms: ['arms'], chest: ['chest'],
+  weapon: ['weaponR', 'weaponL'], raptor: ['weaponR'], bow: ['weaponR'], crossbow: ['weaponR'], staff: ['weaponR'], head: ['head'], arms: ['arms'], chest: ['chest'],
   legs: ['legs'], feet: ['feet'], ring: ['ring1', 'ring2'], earring: ['earring1', 'earring2'],
   necklace: ['necklace'], belt: ['belt'],
 };
+const CLASS_WEAPONS = { warrior: ['weapon', 'raptor'], archer: ['bow', 'crossbow'], priest: ['staff'] };
+const ALL_WEAPON_TYPES = ['weapon', 'raptor', 'bow', 'crossbow', 'staff'];
+const weaponClassOk = (cls, type) => !ALL_WEAPON_TYPES.includes(type) || (CLASS_WEAPONS[cls] || []).includes(type);
 const ALL_SLOTS = ['weaponL', 'weaponR', 'head', 'arms', 'chest', 'legs', 'feet',
   'ring1', 'ring2', 'earring1', 'earring2', 'necklace', 'belt'];
 
 // Türe göre temel statlar: yalnızca nadirlik kalitesi belirler; mob/karakter seviyesi item gücünü etkilemez.
 const BASE_STATS = {
-  weapon: { atk: 3 }, raptor: { atk: 7.5 }, bow: { atk: 2.5 }, crossbow: { atk: 3.2 },
+  weapon: { atk: 3 }, raptor: { atk: 7.5 }, bow: { atk: 2.5 }, crossbow: { atk: 3.2 }, staff: { atk: 2.8 },
   head: { def: 2, hp: 6 },
   arms: { def: 1.5, atk: 1 },
   chest: { def: 3, hp: 10 },
@@ -96,7 +110,7 @@ const BASE_STATS = {
   belt: { def: 1.5, hp: 8 },
 };
 const TYPE_NAMES = {
-  weapon: ['Balta', 'Savaş Baltası', 'Kemik Baltası', 'Çift Ağızlı Balta'], bow: ['Avcı Yayı', 'Meşe Yay', 'Kompozit Yay'], crossbow: ['Hafif Arbalet', 'Avcı Arbaleti', 'Savaş Arbaleti'],
+  weapon: ['Balta', 'Savaş Baltası', 'Kemik Baltası', 'Çift Ağızlı Balta'], bow: ['Avcı Yayı', 'Meşe Yay', 'Kompozit Yay'], crossbow: ['Hafif Arbalet', 'Avcı Arbaleti', 'Savaş Arbaleti'], staff: ['Rahip Asası', 'Şifacı Asası', 'Kutsal Asa'],
   head: ['Miğfer', 'Boynuzlu Başlık', 'Demir Kask'],
   arms: ['Eldiven', 'Kol Zırhı', 'Pençe Bileklik'],
   chest: ['Göğüslük', 'Deri Yelek', 'Zincir Zırh'],
@@ -120,7 +134,7 @@ function rollRarity() {
 }
 
 function makeItem(_mobLevel, forcedType, forcedRarity) {
-  const types = Object.keys(BASE_STATS).filter(t => !['bow', 'crossbow', 'raptor'].includes(t));
+  const types = Object.keys(BASE_STATS).filter(t => !['bow', 'crossbow', 'raptor', 'staff'].includes(t));
   const type = forcedType || types[Math.floor(Math.random() * types.length)];
   const rarity = forcedRarity !== undefined ? forcedRarity : rollRarity();
   const scale = RARITY_MULT[rarity];
@@ -231,7 +245,7 @@ function botItemScore(item) {
 }
 function botCanUse(bot, item) {
   if (!item || !SLOTS_FOR[item.type]) return false;
-  if (bot.classType === 'warrior' && ['bow','crossbow'].includes(item.type)) return false;
+  if (bot.classType === 'warrior' && ['bow','crossbow','staff'].includes(item.type)) return false;
   if (bot.classType === 'archer' && ['weapon','raptor'].includes(item.type)) return false;
   return true;
 }
@@ -392,7 +406,7 @@ const validIdx = (i) => Number.isInteger(i) && i >= 0 && i < BAG_SIZE;
 function equipItem(p, idx, slotHint) {
   if (!validIdx(idx) || !p.bag[idx]) return;
   const it = p.bag[idx];
-  if ((p.classType === 'archer' && ['weapon','raptor'].includes(it.type)) || (p.classType === 'warrior' && ['bow','crossbow'].includes(it.type)))
+  if (!weaponClassOk(p.classType, it.type))
     return log(p, 'Bu silah sınıfına uygun değil.', '#ff8888');
   const allowed = SLOTS_FOR[it.type];
   if (!allowed) return log(p, 'Bu eşya doğrudan takılamaz.', '#ff8888');
@@ -476,7 +490,7 @@ function makeUpgradeSupply(type) {
     price: isCharm ? 80 : 25 };
 }
 function itemCanUpgrade(it) {
-  return !!it && ['weapon','raptor','bow','crossbow','head','arms','chest','legs','feet','ring','earring','necklace','belt'].includes(it.type);
+  return !!it && ['weapon','raptor','bow','crossbow','staff','head','arms','chest','legs','feet','ring','earring','necklace','belt'].includes(it.type);
 }
 function isNearAnvil(p) { return p.map === 'main' && Math.hypot(p.x - ANVIL_X, p.z - ANVIL_Z) <= ANVIL_USE_RANGE && safeDistance(p.x,p.z) <= SAFE_RADIUS; }
 function upgradeItem(p, itemIndex, scrollIndex, charmIndex) {
@@ -533,7 +547,7 @@ function createGMItem(target, rawName, plus, quantity) {
   }
   const aliases = {
     'balta': 'weapon', 'silah': 'weapon', 'weapon': 'weapon', 'cift balta': 'weapon', 'çift balta': 'weapon',
-    'yay': 'bow', 'bow': 'bow', 'arbalet': 'crossbow', 'crossbow': 'crossbow', 'tatar yayi': 'crossbow', 'miğfer': 'head', 'migfer': 'head', 'kask': 'head', 'head': 'head',
+    'asa': 'staff', 'staff': 'staff', 'rahip asasi': 'staff', 'yay': 'bow', 'bow': 'bow', 'arbalet': 'crossbow', 'crossbow': 'crossbow', 'tatar yayi': 'crossbow', 'miğfer': 'head', 'migfer': 'head', 'kask': 'head', 'head': 'head',
     'eldiven': 'arms', 'kol zirhi': 'arms', 'arms': 'arms', 'gogusluk': 'chest', 'zincir zirh': 'chest', 'chest': 'chest',
     'pantolon': 'legs', 'bacak zirhi': 'legs', 'legs': 'legs', 'bot': 'feet', 'cizme': 'feet', 'feet': 'feet',
     'yuzuk': 'ring', 'ring': 'ring', 'kupe': 'earring', 'earring': 'earring', 'kolye': 'necklace', 'necklace': 'necklace',
@@ -548,6 +562,7 @@ function createGMItem(target, rawName, plus, quantity) {
   if (!type) return null;
   if (['bow','crossbow'].includes(type) && target.classType !== 'archer') return { error: 'Yay ve arbalet yalnızca Okçu karakterine verilebilir.' };
   if (type === 'weapon' && target.classType !== 'warrior') return { error: 'Balta yalnızca Savaşçı karakterine verilebilir.' };
+  if (type === 'staff' && target.classType !== 'priest') return { error: 'Asa yalnızca Rahip karakterine verilebilir.' };
   const item = makeItem(1, type, 3);
   item.plus = plus;
   return item;
@@ -1014,7 +1029,7 @@ function killMob(m, killer, now) {
 function killPlayer(p, now) {
   p.dead = true;
   p.respawnAt = now + PLAYER_RESPAWN_MS;
-  p.dx = 0; p.dz = 0; p.targetId = null; p.chase = false;
+  p.dx = 0; p.dz = 0; p.targetId = null; p.chase = false; p.charge = null;
   log(p, 'Öldün! Birazdan başlangıç noktasında doğacaksın.');
 }
 
@@ -1023,17 +1038,17 @@ function useSkill(p, n, now) {
   if (n === 1) {
     const m = p.targetId !== null ? mobs[p.targetId] : null;
     if (!m || !m.alive) return log(p, 'Önce bir hedef seç.');
-    const range = p.classType === 'archer' ? ARCHER_RANGE : ATTACK_RANGE;
+    const range = rangeOf(p);
     if (dist(p, m) > range) return log(p, 'Hedef menzil dışında.');
-    const manaCost = p.classType === 'archer' ? ARCHER_SKILL_MANA : SKILL1_MANA;
+    const manaCost = p.classType === 'archer' ? ARCHER_SKILL_MANA : p.classType === 'priest' ? PRIEST_SKILL_MANA : SKILL1_MANA;
     if (p.mana < manaCost) return log(p, 'Yeterli mana yok.');
     if (p.classType === 'archer' && p.arrows <= 0) return log(p, 'Okun kalmadı.');
     p.mana -= manaCost; p.cd[1] = now + CD[1]; p.lastAttack = now;
     if (p.classType === 'archer') p.arrows--;
-    const multiplier = p.classType === 'archer' ? 2.2 : 2.5;
+    const multiplier = p.classType === 'archer' ? 2.2 : p.classType === 'priest' ? 2.3 : 2.5;
     const dmg = Math.round((8 + p.lvl * 2 + randInt(0, 6) + p.bonus.atk) * multiplier);
     m.hp -= dmg;
-    hits.push({ key: 'm' + m.id, text: dmg + '!', kind: 'crit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'powerArrow' : null });
+    hits.push({ key: 'm' + m.id, text: dmg + '!', kind: 'crit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'powerArrow' : p.classType === 'priest' ? 'holyBolt' : null });
     if (m.hp <= 0) killMob(m, p, now);
     sendTo(p, { t:'ammo', arrows:p.arrows });
   } else if (n === 2) {
@@ -1050,8 +1065,78 @@ function useSkill(p, n, now) {
     const gain = Math.min(p.maxMana - p.mana, 40);
     consumeStack(p, potIndex); syncPotionCounts(p); sendInv(p); p.mana += gain; p.cd[3] = now + CD[3];
     hits.push({ key: 'p' + p.id, text: '+' + gain, kind: 'mana', by: 'p' + p.id });
+  } else if (n === 4) {
+    if (!useClassSkill(p, now)) return;
   }
   persistPlayer(p);
+}
+
+// ---------- 4. tuş: sınıf yeteneği ----------
+function useClassSkill(p, now) {
+  const cls = SKILL4_MANA[p.classType] ? p.classType : 'warrior';
+  const manaCost = SKILL4_MANA[cls];
+  if (p.mana < manaCost) { log(p, 'Yeterli mana yok.'); return false; }
+  const target = p.targetId !== null ? mobs[p.targetId] : null;
+  const hasTarget = !!(target && target.alive && target.map === p.map);
+
+  if (cls === 'priest') {
+    // Şifa: kendine ve party üyelerine hedefin max canının %20'si kadar can basar.
+    const party = partyOf(p);
+    const ids = party ? party.members : [p.id];
+    const targets = [];
+    for (const id of ids) {
+      const q = players.get(id);
+      if (!q || q.dead || q.map !== p.map) continue;
+      if (q.id !== p.id && dist(p, q) > PRIEST_HEAL_RANGE) continue;
+      targets.push(q);
+    }
+    if (!targets.some(q => q.hp < q.maxHp)) { log(p, 'Şifa verilecek kimse yok, herkesin canı dolu.', '#ffb4a8'); return false; }
+    p.mana -= manaCost; p.cd[4] = now + SKILL4_CD.priest;
+    hits.push({ key: 'p' + p.id, text: '', kind: 'heal', by: 'p' + p.id, fx: 'holycast' });
+    let healed = 0;
+    for (const q of targets) {
+      const amt = Math.min(q.maxHp - q.hp, Math.round(q.maxHp * PRIEST_HEAL_RATIO));
+      if (amt <= 0) continue;
+      q.hp += amt; healed++;
+      hits.push({ key: 'p' + q.id, text: '+' + amt, kind: 'heal', by: 'p' + p.id, fx: 'holy' });
+      if (q.id !== p.id) log(q, `✚ ${p.name} sana ${amt} can verdi.`, '#9dff9d');
+    }
+    log(p, `✚ Şifa: ${healed} kişiye can verdin.`, '#9dff9d');
+    return true;
+  }
+
+  if (cls === 'archer') {
+    // Geri atılma: hedeften (yoksa baktığı yönün tersine) hızlıca uzaklaşır, kaçış yeteneği.
+    if (now < p.dashUntil) return false;
+    let ux, uz;
+    if (hasTarget) { const d = dist(p, target) || 1; ux = (p.x - target.x) / d; uz = (p.z - target.z) / d; }
+    else { ux = -p.faceDx; uz = -p.faceDz; if (!ux && !uz) uz = -1; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
+    p.mana -= manaCost; p.cd[4] = now + SKILL4_CD.archer;
+    p.dashDx = ux; p.dashDz = uz; p.dashStart = now; p.dashUntil = now + BACKSTEP_MS;
+    p.dashDur = BACKSTEP_MS; p.dashBoost = BACKSTEP_BOOST; p.backUntil = now + BACKSTEP_MS;
+    p.faceDx = -ux; p.faceDz = -uz;           // bakış yönü korunur (geriye doğru kayar)
+    p.chase = false; p.rollUntil = 0;
+    return true;
+  }
+
+  // Savaşçı: hedef moba uçarak çarpar, çarpınca mobu savurur.
+  if (!hasTarget) { log(p, 'Önce bir hedef seç.'); return false; }
+  if (dist(p, target) > CHARGE_RANGE) { log(p, 'Hedef çok uzak.'); return false; }
+  p.mana -= manaCost; p.cd[4] = now + SKILL4_CD.warrior;
+  p.charge = { mobId: target.id, until: now + CHARGE_MAX_MS };
+  p.dashUntil = 0; p.chase = false; p.dx = 0; p.dz = 0;
+  return true;
+}
+function chargeImpact(p, m, ux, uz, now) {
+  const dmg = Math.round((8 + p.lvl * 2 + randInt(0, 6) + p.bonus.atk) * CHARGE_MULT);
+  p.lastAttack = now;
+  m.hp -= dmg;
+  hits.push({ key: 'm' + m.id, text: dmg + '!', kind: 'crit', by: 'p' + p.id });
+  if (m.hp <= 0) return killMob(m, p, now);
+  if (m.kind !== 'boss') {   // boss savrulmaz
+    m.kbVx = ux * KNOCK_SPEED; m.kbVz = uz * KNOCK_SPEED;
+    m.kbUntil = now + KNOCK_MS; m.stunUntil = now + KNOCK_MS + 250;
+  }
 }
 
 function isNearSundriest(p) {
@@ -1167,7 +1252,7 @@ function homeTeleport(p) {
   if (p.map === 'main' && Math.hypot(p.x - TOWN_X, p.z - TOWN_Z) < 3) return log(p, 'Zaten başlangıç noktasındasın.', '#ffb4a8');
   sendTpFx(p.map, { kind: 'out', id: p.id, x: p.x, z: p.z });   // çıkış efekti (eski konumda)
   p.map = 'main'; p.x = TOWN_X; p.z = TOWN_Z;
-  p.dx = 0; p.dz = 0; p.chase = false; p.targetId = null; p.dashUntil = 0; p.rollUntil = 0;
+  p.dx = 0; p.dz = 0; p.chase = false; p.charge = null; p.targetId = null; p.dashUntil = 0; p.rollUntil = 0;
   p.homeTpReadyAt = now + HOME_TP_COOLDOWN_MS;
   sendTpFx('main', { kind: 'in', id: p.id, x: p.x, z: p.z });    // varış efekti (yeni konumda)
   log(p, '✦ Başlangıç noktasına ışınlandın.', '#9fdcff');
@@ -1187,7 +1272,7 @@ function makePlayer(ws, account, character) {
     lvl:d.lvl || 1, exp:d.exp || 0, coins:d.coins || 0, maxHp:maxHpFor(d.lvl || 1), hp:d.hp ?? maxHpFor(d.lvl || 1),
     dead:false, respawnAt:0, targetId:null, lastAttack:0,
     mana:d.mana ?? maxManaFor(d.lvl || 1), maxMana:maxManaFor(d.lvl || 1),
-    pots:d.pots || {hp:5,mp:5}, arrows:d.arrows ?? 100, cd:{1:0,2:0,3:0},
+    pots:d.pots || {hp:5,mp:5}, arrows:d.arrows ?? 100, cd:{1:0,2:0,3:0,4:0},
     bag:Array.isArray(d.bag)?d.bag:Array(BAG_SIZE).fill(null), equip:d.equip || {}, bonus:{atk:0,def:0,hp:0,mp:0}
   };
   // Eski item kayıtlarını mob/karakter seviyesinden bağımsız rarity statlarına dönüştür.
@@ -1196,7 +1281,8 @@ function makePlayer(ws, account, character) {
   // Eski kayıtlarla uyumluluk: qty alanı olmayan stack malzemeler x1 kabul edilir.
   for (const it of p.bag) if (it && STACKABLE_TYPES.has(it.type)) it.qty = Math.min(MAX_STACK_SIZE, Math.max(1, Number(it.qty) || 1));
   if (!d.equip) {
-    if (p.classType === 'archer') p.equip.weaponR = {uid:nextItemUid++,type:'bow',rarity:0,lvl:1,name:'Başlangıç Yayı',atk:3,def:0,hp:0,mp:0,price:2};
+    if (p.classType === 'priest') p.equip.weaponR = {uid:nextItemUid++,type:'staff',rarity:0,lvl:1,name:'Başlangıç Asası',atk:3,def:0,hp:0,mp:0,price:2};
+    else if (p.classType === 'archer') p.equip.weaponR = {uid:nextItemUid++,type:'bow',rarity:0,lvl:1,name:'Başlangıç Yayı',atk:3,def:0,hp:0,mp:0,price:2};
     else for (const slot of ['weaponL','weaponR']) p.equip[slot] = {uid:nextItemUid++,type:'weapon',rarity:0,lvl:1,name:'Paslı Balta',atk:2,def:0,hp:0,mp:0,price:2};
     if (!Array.isArray(d.bag)) { p.bag[0] = makeUpgradeSupply('upgradeScroll'); p.bag[1] = makeUpgradeSupply('upgradeScroll'); p.bag[2] = makeUpgradeSupply('protectionCharm'); }
   }
@@ -1227,7 +1313,7 @@ function createFarmBot() {
     lvl: 10, exp: 0, coins: 0, maxHp: maxHpFor(10), hp: maxHpFor(10),
     dead: false, respawnAt: 0, targetId: null, lastAttack: 0,
     mana: maxManaFor(10), maxMana: maxManaFor(10),
-    pots: { hp: 99, mp: 99 }, arrows: 0, cd: { 1: 0, 2: 0, 3: 0 },
+    pots: { hp: 99, mp: 99 }, arrows: 0, cd: { 1: 0, 2: 0, 3: 0, 4: 0 },
     bag, equip: Object.fromEntries(ALL_SLOTS.map(slot => [slot, null])),
     bonus: { atk: 0, def: 0, hp: 0, mp: 0 }, nextBotDecision: 0,
   };
@@ -1364,10 +1450,10 @@ wss.on('connection', (ws) => {
       if (m.t === 'createCharacter' && ws.authAccount) {
         const a = getAccount(ws.authAccount); if (!a) return sendAuth(ws,'login');
         if (a.characters.length >= 3) return sendAuth(ws,'error',{message:'Bir hesap en fazla 3 karakter oluşturabilir.'});
-        const name = String(m.name || '').trim(); const classType = m.classType === 'archer' ? 'archer' : 'warrior';
+        const name = String(m.name || '').trim(); const classType = ['archer', 'priest'].includes(m.classType) ? m.classType : 'warrior';
         if (!/^[a-zA-Z0-9_ğüşöçıİĞÜŞÖÇ]{3,16}$/.test(name)) return sendAuth(ws,'error',{message:'Karakter adı 3-16 karakter olmalı.'});
         if (database.accounts.some(ac=>ac.characters.some(c=>c.name.toLowerCase()===name.toLowerCase()))) return sendAuth(ws,'error',{message:'Bu karakter adı kullanılıyor.'});
-        const color = classType === 'archer' ? 0x477d4a : 0x8b623f;
+        const color = classType === 'archer' ? 0x477d4a : classType === 'priest' ? 0xe8dcc0 : 0x8b623f;
         const c = {id:crypto.randomUUID(),name,classType,color,data:null,createdAt:Date.now()}; a.characters.push(c); saveDatabase(true);
         return sendAuth(ws,'characters',{username:a.username,characters:a.characters.map(ch=>({id:ch.id,name:ch.name,classType:ch.classType,lvl:ch.data?.lvl || 1}))});
       }
@@ -1406,7 +1492,7 @@ wss.on('connection', (ws) => {
           const dx = moving ? p.dx : p.faceDx, dz = moving ? p.dz : p.faceDz; const len = Math.hypot(dx,dz) || 1;
           const ndx = dx/len, ndz = dz/len;
           // Her kullanımda yalnızca düz dash; takla sistemi devre dışı.
-          p.dashDx = ndx; p.dashDz = ndz; p.dashStart = now; p.dashUntil = now + DASH_DURATION_MS;
+          p.dashDx = ndx; p.dashDz = ndz; p.dashStart = now; p.dashUntil = now + DASH_DURATION_MS; p.dashDur = DASH_DURATION_MS; p.dashBoost = 10;
           p.dashReadyAt = now + DASH_COOLDOWN_MS;
         }
       } else if (m.t === 'name') { p.name = String(m.name).slice(0,16) || p.name; }
@@ -1460,17 +1546,28 @@ setInterval(() => {
       const cm = p.targetId !== null ? mobs[p.targetId] : null;
       if (!cm || !cm.alive || cm.map !== p.map || p.dx || p.dz) p.chase = false;   // hedef öldü / elle hareket edildi
       else {
-        const d = dist(p, cm), stop = p.classType === 'archer' ? ARCHER_RANGE - 1 : CHASE_STOP_MELEE;
+        const d = dist(p, cm), stop = rangeOf(p) > ATTACK_RANGE ? rangeOf(p) - 1 : CHASE_STOP_MELEE;
         if (d > 0.001) { p.faceDx = (cm.x - p.x) / d; p.faceDz = (cm.z - p.z) / d; }
         if (d > stop) { moveDx = p.faceDx; moveDz = p.faceDz; moveSpeed = Math.min(SPEED, (d - stop) / dt); }
         else { moveDx = 0; moveDz = 0; }
       }
     }
     if (now < p.dashUntil) {
-      const progress = Math.max(0, Math.min(1, (now-p.dashStart)/DASH_DURATION_MS));
+      const progress = Math.max(0, Math.min(1, (now-p.dashStart)/(p.dashDur || DASH_DURATION_MS)));
       moveDx = p.dashDx; moveDz = p.dashDz;
       // Ani hızlanıp yavaşlayan kayar atılma; pozisyonu sunucu belirler.
-      moveSpeed = SPEED + 10 * Math.sin(Math.PI * progress);
+      moveSpeed = SPEED + (p.dashBoost ?? 10) * Math.sin(Math.PI * progress);
+    }
+    // Savaşçı hücumu: hedef moba uçarak gider, çarpınca hasar + savurma
+    if (p.charge) {
+      const cm = mobs[p.charge.mobId];
+      if (!cm || !cm.alive || cm.map !== p.map || now > p.charge.until) p.charge = null;
+      else {
+        const d = dist(p, cm) || 0.001, ux = (cm.x - p.x) / d, uz = (cm.z - p.z) / d;
+        p.faceDx = ux; p.faceDz = uz; p.targetId = cm.id;
+        if (d <= 1.9) { chargeImpact(p, cm, ux, uz, now); p.charge = null; moveDx = 0; moveDz = 0; }
+        else { moveDx = ux; moveDz = uz; moveSpeed = Math.min(CHARGE_SPEED, Math.max(0.5, (d - 1.5) / dt)); }
+      }
     }
     p.x = clamp(p.x + moveDx * moveSpeed * dt, -MAP_HALF, MAP_HALF);
     p.z = clamp(p.z + moveDz * moveSpeed * dt, -MAP_HALF, MAP_HALF);
@@ -1479,13 +1576,13 @@ setInterval(() => {
     if (p.targetId !== null) {
       const m = mobs[p.targetId];
       if (!m || !m.alive) { p.targetId = null; }
-      else if (dist(p, m) <= (p.classType === 'archer' ? ARCHER_RANGE : ATTACK_RANGE) && now - p.lastAttack >= ATTACK_CD) {
+      else if (dist(p, m) <= rangeOf(p) && now - p.lastAttack >= ATTACK_CD) {
         p.lastAttack = now;
         const dmg = Math.round(8 + p.lvl * 2 + randInt(0, 6) + p.bonus.atk);
         if (p.classType === 'archer' && p.arrows <= 0) { log(p,'Okun kalmadı.'); p.targetId = null; continue; }
         if (p.classType === 'archer') p.arrows--;
         m.hp -= dmg;
-        hits.push({ key: 'm' + m.id, text: String(dmg), kind: 'hit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'arrow' : null });
+        hits.push({ key: 'm' + m.id, text: String(dmg), kind: 'hit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'arrow' : p.classType === 'priest' ? 'holyBolt' : null });
         if (m.hp <= 0) killMob(m, p, now);
       }
     }
@@ -1552,6 +1649,14 @@ setInterval(() => {
       }
       continue;
     }
+    if (now < (m.stunUntil || 0)) {   // savrulma + sersemleme: bu sürede kovalamaz / vurmaz
+      if (now < (m.kbUntil || 0)) {
+        const k = (m.kbUntil - now) / KNOCK_MS;
+        const sp = pushOutSafe(m.map, clamp(m.x + m.kbVx * k * dt, -MAP_HALF, MAP_HALF), clamp(m.z + m.kbVz * k * dt, -MAP_HALF, MAP_HALF));
+        m.x = sp.x; m.z = sp.z;
+      }
+      continue;
+    }
     let target = null, best = AGGRO_RANGE;
     for (const p of players.values()) {
       if (p.dead || p.map !== m.map || inSafe(p.map, p.x, p.z)) continue;
@@ -1602,11 +1707,11 @@ setInterval(() => {
   const buildState = (mapId) => JSON.stringify({
     t: 'state', map: mapId,
     players: [...players.values()].filter((p) => p.map === mapId).map((p) => ({
-      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, gm:!!p.isGM, lead:(() => { const pt = p.partyId ? parties.get(p.partyId) : null; return !!(pt && pt.leaderId === p.id && pt.members.length > 1); })(), party: p.partyId || 0, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
+      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, gm:!!p.isGM, lead:(() => { const pt = p.partyId ? parties.get(p.partyId) : null; return !!(pt && pt.leaderId === p.id && pt.members.length > 1); })(), party: p.partyId || 0, arrows:p.arrows, dash: now < p.dashUntil || !!p.charge, back: now < (p.backUntil || 0), chg: !!p.charge, air: p.charge ? 1.2 : (now < (p.backUntil || 0) ? 0.8 : 0), rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
       hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, lvl: p.lvl,
       exp: p.exp, expNeed: expNeedFor(p.lvl), coins: p.coins,
       mana: Math.floor(p.mana), maxMana: p.maxMana, pots: p.pots,
-      cd: [1, 2, 3].map((n) => Math.max(0, p.cd[n] - now)),
+      cd: [1, 2, 3, 4].map((n) => Math.max(0, (p.cd[n] || 0) - now)),
       dead: p.dead, target: p.targetId,
       weap: [p.equip.weaponL ? p.equip.weaponL.rarity : -1, p.equip.weaponR ? p.equip.weaponR.rarity : -1],
       weapPlus: [p.equip.weaponL ? (Number(p.equip.weaponL.plus) || 0) : 0, p.equip.weaponR ? (Number(p.equip.weaponR.plus) || 0) : 0],
