@@ -145,6 +145,15 @@
   #chatChBtn { flex:none; min-width:58px; padding:0 6px; border:1px solid #a78949; border-radius:5px; background:#3a3020; color:#ffdc91; font-size:11px; cursor:pointer; }
   #chatInput { flex:1; min-width:0; box-sizing:border-box; padding:5px 7px; border:1px solid #596675; border-radius:5px; background:rgba(10,15,20,.85); color:#fff; font-size:12px; outline:none; }
   #chatInput:focus { border-color:#ffdc91; }
+
+#lootOverlay{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.58)}
+#lootCard{width:min(330px,calc(100vw - 28px));padding:14px;border:2px solid #b58b42;border-radius:10px;background:linear-gradient(145deg,#29251d,#10151b);color:#fff;box-shadow:0 12px 45px #000b}
+#lootCard h3{margin:0 0 10px;color:#ffd36b}#lootItems{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.loot-item{min-height:54px;border:1px solid #79643d;border-radius:6px;background:#252b31;color:#fff;cursor:pointer;padding:5px;font-size:11px;overflow-wrap:anywhere}
+.loot-item:hover{border-color:#ffe08a;background:#514126}.loot-item.empty{opacity:.25;cursor:default}
+#lootClose{margin-top:10px;width:100%;padding:7px;background:#393f48;color:#fff;border:1px solid #78818d;border-radius:6px;cursor:pointer}
+#fairySlot{position:relative}
+
 </style>
 </head>
 <body>
@@ -177,6 +186,7 @@
   <div id="inspectBagGrid"></div>
 </div></div>
 <div id="tooltip"></div>
+<div id="lootOverlay"><div id="lootCard"><h3>📦 Sandık</h3><div style="font-size:11px;color:#c6c0b2;margin-bottom:9px">Almak istediğin eşyaya sol tıkla.</div><div id="lootItems"></div><button id="lootClose" type="button">Kapat</button></div></div>
 <div id="shopOverlay"><div class="shop-card"><div class="shop-head"><h2>🧙 SUNDRIEST</h2><span id="shopCoins">💰 0</span></div><div style="color:#b9b2a3;font-size:12px;margin-bottom:8px">İhtiyacın olan malzemeleri buradan satın alabilirsin.</div><div id="shopItems"></div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="shop-close" id="shopClose">Kapat</button></div></div></div>
 <div id="upgradeOverlay"><div class="upgrade-card"><h2>⚒ ANVIL ⚒</h2><div class="sub">Eşyanı seç, scroll kullan ve şansını dene.</div><label>Yükseltilecek eşya</label><select id="upgradeItem"></select><label>Upgrade Scroll</label><select id="upgradeScroll"></select><label>Koruma Tılsımı (isteğe bağlı)</label><select id="upgradeCharm"></select><div id="upgradeChance">Başarı oranı: --</div><div id="upgradeWarning">Koruma Tılsımı seçmezsen başarısızlıkta eşya tamamen yanar. Tılsım seçersen başarısızlıkta eşya korunur; tılsım tüketilir.</div><div class="upgrade-actions"><button id="upgradeClose" style="background:#303943;border-color:#66717d">Kapat</button><button id="upgradeDo">YÜKSELT</button></div></div></div>
 <div id="portalPanel"><h3>TELEPORT</h3><div class="sub">Gitmek istediğin haritaya çift tıkla</div><div id="portalList"></div><button id="portalClose">Kapat</button></div>
@@ -904,6 +914,8 @@ function mobColor(kind, lvl) {
 // ---------- Varlıklar (oyuncular + mob'lar) ----------
 const ents = new Map();   // 'p1' / 'm3' -> {...}
 const mobBodies = [];
+const lootMeshes = new Map();
+let activeLootId = null;
 let lastMobs = [], lastPlayers = [], selectedPlayerId = null;
 let myId = null, myState = null;
 
@@ -1842,13 +1854,13 @@ const RARITY = [
   { name: 'Rare', color: '#5aa9ff', hex: 0x4a90ff },
   { name: 'Legend', color: '#ffcc33', hex: 0xffc400 },
 ];
-const TYPE_ICON = { weapon: '🪓', raptor: '⚔️', bow: '🏹', crossbow: '🏹', head: '⛑️', arms: '🧤', chest: '🦺', legs: '👖', feet: '👢', ring: '💍', earring: '🧿', necklace: '📿', belt: '🔗', upgradeScroll:'📜', protectionCharm:'🛡️', hpPotion:'❤️', mpPotion:'💧' };
-const TYPE_LABEL = { weapon: 'Silah', raptor: 'Raptor · Efsanevi Tırpan', bow: 'Yay', crossbow: 'Arbalet', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık', ring: 'Yüzük', earring: 'Küpe', necklace: 'Kolye', belt: 'Kemer', upgradeScroll:'Upgrade Scroll', protectionCharm:'Koruma Tılsımı', hpPotion:'HP Potu', mpPotion:'Mana Potu' };
+const TYPE_ICON = { weapon: '🪓', raptor: '⚔️', bow: '🏹', crossbow: '🏹', head: '⛑️', arms: '🧤', chest: '🦺', legs: '👖', feet: '👢', ring: '💍', earring: '🧿', necklace: '📿', belt: '🔗', fairy:'🧚', upgradeScroll:'📜', protectionCharm:'🛡️', hpPotion:'❤️', mpPotion:'💧' };
+const TYPE_LABEL = { fairy:'Toplayıcı Peri', weapon: 'Silah', raptor: 'Raptor · Efsanevi Tırpan', bow: 'Yay', crossbow: 'Arbalet', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık', ring: 'Yüzük', earring: 'Küpe', necklace: 'Kolye', belt: 'Kemer', upgradeScroll:'Upgrade Scroll', protectionCharm:'Koruma Tılsımı', hpPotion:'HP Potu', mpPotion:'Mana Potu' };
 const SLOT_LABEL = {
   weaponL: 'Sol El', weaponR: 'Sağ El', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık',
-  ring1: 'Yüzük', ring2: 'Yüzük', earring1: 'Küpe', earring2: 'Küpe', necklace: 'Kolye', belt: 'Kemer',
+  ring1: 'Yüzük', ring2: 'Yüzük', earring1: 'Küpe', earring2: 'Küpe', necklace: 'Kolye', belt: 'Kemer', fairy:'Peri',
 };
-const EQ_LAYOUT = ['earring1', 'head', 'earring2', 'weaponL', 'necklace', 'weaponR', 'ring1', 'chest', 'ring2', 'arms', 'legs', 'belt', null, 'feet', null];
+const EQ_LAYOUT = ['earring1', 'head', 'earring2', 'weaponL', 'necklace', 'weaponR', 'ring1', 'chest', 'ring2', 'arms', 'legs', 'belt', 'fairy', 'feet', null];
 const BAG_SIZE = 24;
 let inv = { bag: Array(BAG_SIZE).fill(null), equip: {}, bonus: { atk: 0, def: 0, hp: 0, mp: 0 } };
 const eqEls = {}, bagEls = [];
@@ -1873,6 +1885,7 @@ function itemTip(it, kind) {
     const glowAt = Number(it.rarity) === 3 ? 6 : 8;
     h += `<div style="color:#9fe7ff">${plusLevel >= glowAt ? '✦ Silah parlaması aktif' : `Parlama: +${glowAt} seviyesinde açılır`}</div>`;
   }
+  if (it.type === 'fairy') h += `<div class="dim">Giyildiğinde sandıkları otomatik açar ve içindekileri toplar.</div>`;
   if (it.type === 'hpPotion') h += `<div class="dim">Kullan: 2 tuşu · Can yeniler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   if (it.type === 'mpPotion') h += `<div class="dim">Kullan: 3 tuşu · Mana yeniler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   if (it.type === 'upgradeScroll') h += `<div class="dim">Anvil'de silah ve zırh yükseltmek için kullanılır. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
@@ -2156,6 +2169,10 @@ ws.onmessage = (ev) => {
     myId = m.id; $('gmDock').style.display = m.gm ? 'block' : 'none'; addChat({ ch: 'sys', text: 'Enter: yaz · Tab: kanal değiştir · /w Nick mesaj: fısıltı · /p party · /m harita · /g genel' }); $('authScreen').style.display='none'; partyState = { leader: null, members: [] }; renderParty(); hideInvite();
   } else if (m.t === 'inv') {
     inv = m; renderInv();
+  } else if (m.t === 'lootOpen') {
+    showLoot(m);
+  } else if (m.t === 'lootUpdate') {
+    showLoot(m);
   } else if (m.t === 'inspect') {
     renderPlayerInspect(m.player);
   } else if (m.t === 'party') {
@@ -2295,6 +2312,20 @@ ws.onmessage = (ev) => {
       if (selected) showPlayerTarget(selected);
       else { selectedPlayerId = null; $('playerTargetBox').style.display = 'none'; }
     }
+    lastLoot=m.loot||[];
+    const visibleLootIds = new Set((m.loot || []).map(d=>d.id));
+    for (const d of (m.loot || [])) {
+      let chest=lootMeshes.get(d.id);
+      if (!chest) {
+        chest=new THREE.Group();
+        const body=new THREE.Mesh(new THREE.BoxGeometry(.85,.55,.62),new THREE.MeshLambertMaterial({color:0x75451f})); body.position.y=.34; chest.add(body);
+        const lid=new THREE.Mesh(new THREE.BoxGeometry(.9,.2,.68),new THREE.MeshLambertMaterial({color:0xb58a42})); lid.position.y=.72; chest.add(lid);
+        const band=new THREE.Mesh(new THREE.BoxGeometry(.12,.72,.7),new THREE.MeshLambertMaterial({color:0xe0bd64})); band.position.y=.42; chest.add(band);
+        chest.position.set(d.x,0,d.z); chest.userData.lootId=d.id; scene.add(chest); lootMeshes.set(d.id,chest);
+      }
+      chest.visible = currentMap === m.map;
+    }
+    for (const [id,chest] of lootMeshes) if (!visibleLootIds.has(id)) { scene.remove(chest); lootMeshes.delete(id); if(activeLootId===id) closeLoot(); }
     lastMobs = m.mobs;
     bossSkillVisual = m.bossSkill || null;
     if (bossSkillVisual) {
@@ -2351,7 +2382,7 @@ $('portalClose').addEventListener('click', closePortalPanel);
 function renderShop(data) {
   $('shopCoins').textContent = '💰 ' + Number(data.coins).toLocaleString('tr-TR');
   const host = $('shopItems'); host.innerHTML = '';
-  const descriptions = { hpPotion:'Canını yeniler · Kısayol 2', mpPotion:'Mananı yeniler · Kısayol 3', arrows:'Okçular için 100 ok', upgradeScroll:'Eşyalarını yükseltmek için', protectionCharm:'Başarısız upgrade işleminde eşyayı korur' };
+  const descriptions = { fairy:'Yakındaki sandıkları otomatik açar ve toplar', hpPotion:'Canını yeniler · Kısayol 2', mpPotion:'Mananı yeniler · Kısayol 3', arrows:'Okçular için 100 ok', upgradeScroll:'Eşyalarını yükseltmek için', protectionCharm:'Başarısız upgrade işleminde eşyayı korur' };
   for (const item of data.items || []) {
     const row = document.createElement('div'); row.className='shop-row';
     const info = document.createElement('div'); info.innerHTML = `<b>${item.name}</b><small>${descriptions[item.id] || ''} · ${item.price.toLocaleString('tr-TR')} coin</small>`;
@@ -2403,6 +2434,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (ws.readyState === 1) ws.send(JSON.stringify({t:'dash'})); }
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && myId !== null) { e.preventDefault(); $('chatInput').focus(); return; }
   if (e.code === 'KeyI') toggleInv();
+  if (e.code === 'KeyF') { const d=nearestLoot(); if(d) ws.send(JSON.stringify({t:'lootOpen',id:d.id})); }
   if (e.code === 'KeyM') { mmVisible = !mmVisible; $('minimapBox').style.display = mmVisible ? 'block' : 'none'; }
   if ((e.code === 'KeyZ' || e.code === 'KeyR') && ws.readyState === 1) {
     $('playerTargetBox').style.display = 'none'; selectedPlayerId = null;
@@ -2450,6 +2482,8 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   const portalHit = raycaster.intersectObject(currentMap === 'winter' ? winterPortalHit : mainPortalHit, false)[0];
   if (portalHit) { ws.send(JSON.stringify({t:'openPortal'})); return; }
   if ($('upgradeOverlay').style.display === 'flex') return;
+  const chestHit = raycaster.intersectObjects([...lootMeshes.values()].filter(x=>x.visible), true)[0];
+  if (chestHit) { const id=chestHit.object.parent?.userData?.lootId ?? chestHit.object.parent?.parent?.userData?.lootId; const chest=[...lootMeshes.values()].find(x=>x===chestHit.object || x===chestHit.object.parent || x===chestHit.object.parent?.parent); if(chest) ws.send(JSON.stringify({t:'lootOpen',id:chest.userData.lootId})); return; }
   const playerMeshes = [];
   for (const [key, ent] of ents) {
     if (!key.startsWith('p') || key === 'p' + myId || !ent.group.visible) continue;
@@ -2466,6 +2500,30 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   selectedPlayerId = null;
   ws.send(JSON.stringify({ t: 'target', id: hit ? hit.object.userData.mobId : null }));
 });
+
+function showLoot(data) {
+  activeLootId=data.id;
+  const host=$('lootItems'); host.innerHTML='';
+  for (const it of data.items || []) {
+    const b=document.createElement('button'); b.type='button'; b.className='loot-item';
+    b.textContent=`${it.name}${it.plus?' +'+it.plus:''}${it.qty>1?' x'+it.qty:''}`;
+    b.style.borderColor=(RARITY[it.rarity]||RARITY[0]).hex;
+    b.onclick=()=>ws.send(JSON.stringify({t:'lootTake',id:data.id,index:it.index}));
+    host.appendChild(b);
+  }
+  if (!(data.items||[]).length) { closeLoot(); return; }
+  $('lootOverlay').style.display='flex';
+}
+function closeLoot(){ $('lootOverlay').style.display='none'; activeLootId=null; }
+$('lootClose').addEventListener('click',closeLoot);
+$('lootOverlay').addEventListener('mousedown',e=>{if(e.target===$('lootOverlay'))closeLoot();});
+function nearestLoot(){
+  if (!myState) return null;
+  let best=null,bd=4.5;
+  for(const d of (lastLoot||[])){const dd=Math.hypot(myState.x-d.x,myState.z-d.z);if(dd<bd){best=d;bd=dd;}}
+  return best;
+}
+let lastLoot=[];
 
 // ---------- Mini harita ----------
 // Dünya -50..50 → 0..170 px. Yukarı = -z, sağ = +x (kamerayla aynı yön).
