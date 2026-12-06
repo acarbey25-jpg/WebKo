@@ -1602,7 +1602,7 @@ setInterval(() => {
   const buildState = (mapId) => JSON.stringify({
     t: 'state', map: mapId,
     players: [...players.values()].filter((p) => p.map === mapId).map((p) => ({
-      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, party: p.partyId || 0, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
+      id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, gm:!!p.isGM, lead:(() => { const pt = p.partyId ? parties.get(p.partyId) : null; return !!(pt && pt.leaderId === p.id && pt.members.length > 1); })(), party: p.partyId || 0, arrows:p.arrows, dash: now < p.dashUntil, rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
       hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, lvl: p.lvl,
       exp: p.exp, expNeed: expNeedFor(p.lvl), coins: p.coins,
       mana: Math.floor(p.mana), maxMana: p.maxMana, pots: p.pots,
