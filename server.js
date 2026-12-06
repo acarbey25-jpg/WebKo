@@ -1152,6 +1152,28 @@ function teleportPlayer(p, destId) {
   persistPlayer(p);
 }
 
+
+// ---------- Başlangıca ışınlanma (minimap butonu) ----------
+const HOME_TP_COOLDOWN_MS = 8000;
+const HOME_TP_MIN_HP_RATIO = 0.5;
+function sendTpFx(mapId, payload) {
+  for (const q of players.values()) if (!q.isBot && q.map === mapId) sendTo(q, { t: 'tpfx', ...payload });
+}
+function homeTeleport(p) {
+  if (p.dead) return;
+  const now = Date.now();
+  if (p.hp < p.maxHp * HOME_TP_MIN_HP_RATIO) return log(p, "⚠ Canın %50'nin altında, ışınlanamazsın!", '#ff8888');
+  if (now < (p.homeTpReadyAt || 0)) return log(p, `⏳ Işınlanma ${Math.ceil((p.homeTpReadyAt - now) / 1000)} sn sonra hazır.`, '#ffb4a8');
+  if (p.map === 'main' && Math.hypot(p.x - TOWN_X, p.z - TOWN_Z) < 3) return log(p, 'Zaten başlangıç noktasındasın.', '#ffb4a8');
+  sendTpFx(p.map, { kind: 'out', id: p.id, x: p.x, z: p.z });   // çıkış efekti (eski konumda)
+  p.map = 'main'; p.x = TOWN_X; p.z = TOWN_Z;
+  p.dx = 0; p.dz = 0; p.chase = false; p.targetId = null; p.dashUntil = 0; p.rollUntil = 0;
+  p.homeTpReadyAt = now + HOME_TP_COOLDOWN_MS;
+  sendTpFx('main', { kind: 'in', id: p.id, x: p.x, z: p.z });    // varış efekti (yeni konumda)
+  log(p, '✦ Başlangıç noktasına ışınlandın.', '#9fdcff');
+  persistPlayer(p);
+}
+
 // ---------- Bağlantılar ----------
 const wss = new WebSocketServer({ server });
 function sendAuth(ws, mode, data = {}) { if (ws.readyState === 1) ws.send(JSON.stringify({ t:'auth', mode, ...data })); }
@@ -1217,6 +1239,58 @@ function createFarmBot() {
   return bot;
 }
 
+
+// ---------- Bot sohbeti: yanına yaklaşan oyuncuya laf atar ----------
+const BOT_NEAR_LINES = [
+  'Adam olun olum hepinizi keserim',
+  'Yaklaşma lan, bu spot benim',
+  'Abi ben burada farm basıyorum, başka yere bakın',
+  'Ne bakıyon {name}, mob mu kalmadı?',
+  'Ooo {name} hoş geldin, ama mobları bana bırak',
+  'Kanka ben bot değilim, gerçek oyuncuyum yemin',
+  'Bu mapin kralı benim, saygı duyun',
+  'Raptor düşünce haber veririm, şimdi biraz ötede dur',
+  'Ya {name} biraz geri çekil de rahat farm basayım',
+  'Bilader burası rezerve, başka spot bul',
+];
+const BOT_KS_LINES = [
+  'ks atma bilader 1 saattir ben slottayım',
+  'Lan o mobu ben kasıyorum, ks yapma!',
+  '{name} ks atma diyorum sana, GM\'e yazarım',
+  'Kardeşim sıra bende, kuyruğa gir',
+  'Yemin ederim ks atana gelen gider, bırak şunu',
+  'Abi o mob benim, 1 saattir bekliyorum',
+];
+const BOT_CHAT_IN = 9;        // bu mesafeye giren oyuncuya laf atar
+const BOT_CHAT_OUT = 16;      // bu mesafeden uzaklaşınca "yaklaştı" durumu sıfırlanır
+const BOT_CHAT_GAP_MS = 7000; // iki mesaj arası minimum süre
+const BOT_CHAT_REPEAT_MS = [22000, 38000];
+function botSay(bot, text) {
+  for (const q of players.values()) if (q && !q.isBot && q.map === bot.map) sendTo(q, { t: 'chat', ch: 'map', from: bot.name, text });
+}
+function botSocial(bot, now) {
+  bot.near = bot.near || new Map();        // oyuncu id -> sonraki tekrar zamanı
+  bot.lastSpokeTo = bot.lastSpokeTo || new Map();
+  const target = bot.targetId !== null ? mobs[bot.targetId] : null;
+  for (const q of players.values()) {
+    if (q.isBot) continue;
+    if (q.dead || q.map !== bot.map) { bot.near.delete(q.id); continue; }
+    const d = dist(bot, q);
+    if (d > BOT_CHAT_OUT) { bot.near.delete(q.id); continue; }
+    const wasNear = bot.near.has(q.id);
+    const due = wasNear ? now >= bot.near.get(q.id) : (d <= BOT_CHAT_IN && now - (bot.lastSpokeTo.get(q.id) || 0) > 25000);
+    if (!due || now < (bot.nextChatAt || 0)) continue;
+    if (wasNear && d > BOT_CHAT_IN) continue;
+    const ksing = target && target.alive && dist(target, q) < 8;   // oyuncu botun mobunun başında
+    const pool = ksing ? BOT_KS_LINES : BOT_NEAR_LINES;
+    botSay(bot, pool[randInt(0, pool.length - 1)].replace('{name}', q.name));
+    bot.nextChatAt = now + BOT_CHAT_GAP_MS;
+    bot.lastSpokeTo.set(q.id, now);
+    bot.near.set(q.id, now + rand(BOT_CHAT_REPEAT_MS[0], BOT_CHAT_REPEAT_MS[1]));
+    break;
+  }
+}
+
 function updateFarmBot(bot, now) {
   if (!bot || bot.dead || !AI_BOT_ENABLED) return;
   if (now >= (bot.nextGearTick || 0)) { bot.nextGearTick = now + 2500; botMaintain(bot); }
@@ -1255,6 +1329,7 @@ function updateFarmBot(bot, now) {
   // Farm botu ölmemek için iksiri erken kullanır; mana bitince skill döngüsünü sürdürür.
   if (bot.hp <= bot.maxHp * 0.82 && now >= bot.cd[2]) useSkill(bot, 2, now);
   if (bot.mana < 28 && now >= bot.cd[3]) useSkill(bot, 3, now);
+  botSocial(bot, now);
 }
 
 if (AI_BOT_ENABLED) {
@@ -1312,6 +1387,8 @@ wss.on('connection', (ws) => {
         sendTo(p, { t:'portalOpen', current:p.map, destinations:Object.values(MAPS).filter(x => x.id !== p.map).map(x => ({ id:x.id, name:x.name })) });
       } else if (m.t === 'teleport' && !p.dead) {
         teleportPlayer(p, String(m.map || ''));
+      } else if (m.t === 'homeTp') {
+        homeTeleport(p);
       } else if (m.t === 'buyShop' && !p.dead) {
         buyFromSundriest(p, String(m.itemId || ''));
       } else if (m.t === 'openUpgrade' && !p.dead) {
