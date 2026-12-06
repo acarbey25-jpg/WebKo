@@ -1427,3 +1427,19 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`WebKo çalışıyor: http://localhost:${PORT}`);
   console.log('Arkadaşların için: http://<senin-lokal-IP>:' + PORT);
 });
+
+// ---------- Güvenli kapanış ----------
+// Güncelleme / yeniden başlatma sırasında (SIGTERM, Ctrl+C) herkesin verisini diske yazıp öyle kapanır.
+let shuttingDown = false;
+function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try {
+    for (const p of players.values()) persistPlayer(p, false);
+    saveDatabase();
+    console.log(`💾 ${signal}: ${players.size} oyuncu kaydedildi, ${database.accounts.length} hesap diske yazıldı. Kapanıyor.`);
+  } catch (e) { console.error('Kapanışta kayıt hatası:', e.message); }
+  process.exit(0);
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
