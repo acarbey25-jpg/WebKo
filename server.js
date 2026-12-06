@@ -31,8 +31,8 @@ const safeDistance = (x, z) => Math.hypot(x - TOWN_X, z - TOWN_Z);
 // ---------- Haritalar ----------
 // main: ana ada, winter: kar haritası. Her haritanın kendi güvenli bölgesi ve teleport kapısı vardır.
 const MAPS = {
-  main:   { id:'main',   name:'Ana Harita', safeX:0, safeZ:38, safeR:10, portal:{x:7,z:34}, arrive:{x:7,z:37} },
-  winter: { id:'winter', name:'Winter',     safeX:0, safeZ:38, safeR:8,  portal:{x:0,z:33.5}, arrive:{x:0,z:37} },
+  main:   { id:'main',   name:'1. Harita · Başlangıç Bölgesi', safeX:0, safeZ:38, safeR:10, portal:{x:7,z:34}, arrive:{x:7,z:37} },
+  winter: { id:'winter', name:'2. Harita · Kış Toprakları', safeX:0, safeZ:38, safeR:8,  portal:{x:0,z:33.5}, arrive:{x:0,z:37} },
 };
 const PORTAL_USE_RANGE = 6;
 const inSafe = (mapId, x, z) => { const M = MAPS[mapId] || MAPS.main; return Math.hypot(x - M.safeX, z - M.safeZ) <= M.safeR; };
@@ -509,9 +509,16 @@ function initMob(m) {
   let x = zone.x + Math.cos(a) * r + rand(-0.7,0.7);
   let z = zone.z + Math.sin(a) * r + rand(-0.7,0.7);
   m.homeX = x; m.homeZ = z;
-  // Her yaratık kendi türünü korur; yeniden doğduğunda seviyesi 1-50 arasında yenilenir.
+  // 1. harita yeni oyuncular içindir: bölgeler ilerledikçe seviye artar.
+  // 2. haritanın mevcut 1-50 seviye dağılımı aynen korunur.
   if (!m.kind) m.kind = Math.random() < 0.42 ? 'dog' : 'goblin';
-  m.lvl = randInt(1, 50);
+  if (m.map === 'main') {
+    const levelBands = [[1, 2], [3, 5], [6, 8], [9, 10]];
+    const band = levelBands[Math.min(levelBands.length - 1, Math.floor(local / 5))];
+    m.lvl = randInt(band[0], band[1]);
+  } else {
+    m.lvl = randInt(1, 50);
+  }
   m.name = m.kind === 'dog' ? 'Köpek' : 'Goblin';
   const speciesMult = m.kind === 'dog' ? 1.12 : 1;
   m.maxHp = Math.round((42 + m.lvl * 34) * speciesMult);
@@ -525,7 +532,7 @@ for (let i = 0; i < MOB_COUNT; i++) { const m = { id: i, map: 'main', local: i }
 
 // Tek boss: sunucu açıldıktan 60 saniye sonra doğar; öldürüldükten 60 saniye sonra yeniden gelir.
 const boss = {
-  id: MOB_COUNT, map: 'main', kind: 'boss', name: 'Kadim Muhafız', lvl: 50,
+  id: MOB_COUNT, map: 'winter', kind: 'boss', name: 'Kadim Muhafız', lvl: 50,
   x: -35, z: -35, tx: -35, tz: -35, angle: Math.PI,
   hp: 0, maxHp: 15000, alive: false, respawnAt: Date.now() + BOSS_RESPAWN_MS,
   lastAttack: 0, nextSkillAt: 0, skill: null,
@@ -539,7 +546,7 @@ function initBoss(m, now) {
   m.alive = true; m.lastAttack = 0; m.angle = Math.PI;
   m.skill = null; m.nextSkillAt = now + BOSS_SKILL_COOLDOWN_MS;
   m.respawnAt = 0;
-  for (const p of players.values()) if (p.map === 'main') log(p, '⚠ Kadim Muhafız ortaya çıktı!');
+  for (const p of players.values()) if (p.map === 'winter') log(p, '⚠ Kadim Muhafız ortaya çıktı!');
 }
 
 function sendTo(p, msg) {
@@ -725,23 +732,23 @@ function makePlayer(ws, account, character) {
 // normal saldırısı, skill ve iksir kullanımı sunucu tarafında çalışır.
 function createFarmBot() {
   const bag = Array(BAG_SIZE).fill(null);
-  const hpPotion = makePotion('hpPotion'); hpPotion.qty = 40; bag[0] = hpPotion;
-  const mpPotion = makePotion('mpPotion'); mpPotion.qty = 40; bag[1] = mpPotion;
+  const hpPotion = makePotion('hpPotion'); hpPotion.qty = 99; bag[0] = hpPotion;
+  const mpPotion = makePotion('mpPotion'); mpPotion.qty = 99; bag[1] = mpPotion;
   const bot = {
     id: AI_BOT_ID, ws: { readyState: 3 }, accountId: null, characterId: null,
     isBot: true, name: '🤖 KankaBot · AI', classType: 'warrior', color: 0x38a9a0,
     map: 'main', x: -29, z: -12, dx: 0, dz: 0, faceDx: 0, faceDz: 1,
     dashUntil: 0, dashStart: 0, dashDx: 0, dashDz: 1, rollUntil: 0,
     rollStart: 0, rollDx: 0, rollDz: 1, shiftNextRoll: false, dashReadyAt: 0,
-    lvl: 5, exp: 0, coins: 0, maxHp: maxHpFor(5), hp: maxHpFor(5),
+    lvl: 10, exp: 0, coins: 0, maxHp: maxHpFor(10), hp: maxHpFor(10),
     dead: false, respawnAt: 0, targetId: null, lastAttack: 0,
-    mana: maxManaFor(5), maxMana: maxManaFor(5),
-    pots: { hp: 40, mp: 40 }, arrows: 0, cd: { 1: 0, 2: 0, 3: 0 },
+    mana: maxManaFor(10), maxMana: maxManaFor(10),
+    pots: { hp: 99, mp: 99 }, arrows: 0, cd: { 1: 0, 2: 0, 3: 0 },
     bag, equip: Object.fromEntries(ALL_SLOTS.map(slot => [slot, null])),
     bonus: { atk: 0, def: 0, hp: 0, mp: 0 }, nextBotDecision: 0,
   };
-  bot.equip.weaponL = { uid: nextItemUid++, type: 'weapon', rarity: 1, plus: 0, name: 'AI Avcı Baltası', atk: 5, def: 0, hp: 0, mp: 0, price: 12 };
-  bot.equip.weaponR = { uid: nextItemUid++, type: 'weapon', rarity: 1, plus: 0, name: 'AI Avcı Baltası', atk: 5, def: 0, hp: 0, mp: 0, price: 12 };
+  bot.equip.weaponL = { uid: nextItemUid++, type: 'weapon', rarity: 1, plus: 0, name: 'AI Avcı Baltası', atk: 9, def: 8, hp: 0, mp: 0, price: 12 };
+  bot.equip.weaponR = { uid: nextItemUid++, type: 'weapon', rarity: 1, plus: 0, name: 'AI Avcı Baltası', atk: 9, def: 8, hp: 0, mp: 0, price: 12 };
   recalc(bot);
   bot.hp = bot.maxHp; bot.mana = bot.maxMana;
   syncPotionCounts(bot);
@@ -782,8 +789,9 @@ function updateFarmBot(bot, now) {
     bot.dx = 0; bot.dz = 0;
   }
 
-  if (bot.hp <= bot.maxHp * 0.62 && now >= bot.cd[2]) useSkill(bot, 2, now);
-  if (bot.mana < 18 && now >= bot.cd[3]) useSkill(bot, 3, now);
+  // Farm botu ölmemek için iksiri erken kullanır; mana bitince skill döngüsünü sürdürür.
+  if (bot.hp <= bot.maxHp * 0.82 && now >= bot.cd[2]) useSkill(bot, 2, now);
+  if (bot.mana < 28 && now >= bot.cd[3]) useSkill(bot, 3, now);
 }
 
 if (AI_BOT_ENABLED) {
