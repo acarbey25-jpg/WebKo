@@ -121,12 +121,21 @@
   #minimapBox { position:fixed; right:10px; bottom:10px; z-index:24; width:170px; border:2px solid #a78949; border-radius:10px; background:rgba(8,14,20,.82); box-shadow:0 4px 16px #0009; overflow:hidden; pointer-events:none; }
   #minimapTitle { font-size:11px; color:#ffdc91; text-align:center; padding:3px 0; background:rgba(0,0,0,.5); white-space:nowrap; }
   #minimap { display:block; width:170px; height:170px; }
+  #chatBox { position:fixed; right:194px; bottom:10px; z-index:24; width:clamp(220px,calc(100vw - 820px),340px); height:195px; display:flex; flex-direction:column; border:2px solid rgba(167,137,73,.75); border-radius:10px; background:rgba(8,14,20,.55); box-shadow:0 4px 16px #0009; overflow:hidden; }
+  #chatLog { flex:1; overflow-y:auto; padding:6px 8px; font-size:12px; line-height:1.4; color:#fff; text-shadow:0 1px 2px #000; word-break:break-word; scrollbar-width:thin; user-select:text; }
+  #chatLog .cl { margin:1px 0; }
+  #chatLog .cn { cursor:pointer; }
+  #chatLog .cn:hover { text-decoration:underline; }
+  #chatBar { display:flex; gap:4px; padding:4px; background:rgba(0,0,0,.45); }
+  #chatChBtn { flex:none; min-width:58px; padding:0 6px; border:1px solid #a78949; border-radius:5px; background:#3a3020; color:#ffdc91; font-size:11px; cursor:pointer; }
+  #chatInput { flex:1; min-width:0; box-sizing:border-box; padding:5px 7px; border:1px solid #596675; border-radius:5px; background:rgba(10,15,20,.85); color:#fff; font-size:12px; outline:none; }
+  #chatInput:focus { border-color:#ffdc91; }
 </style>
 </head>
 <body>
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
 <div id="fpsMeter">FPS: --<br>Çizim: --</div>
-<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık / Z: hedef seç (tekrar Z: sıradaki) · R: hedefe koş + vur · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç · H: bu yardımı gizle · M: mini harita</div>
+<div id="help" class="panel">WASD: hareket · SHIFT: atılma / takla (sırayla) · E: Anvil · Sol tık / Z: hedef seç (tekrar Z: sıradaki) · R: hedefe koş + vur · Boss'un kırmızı Hilal Darbesi alanından kaç · 1: Güçlü Vuruş / Güçlü Ok · 2: HP Pot · 3: Mana Pot · I: Envanter · Teleport kapısına sol tık: harita seç · H: bu yardımı gizle · M: mini harita · Enter: sohbet</div>
 <div id="targetBox" class="panel"></div>
 <div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button><button id="playerPartyBtn" type="button" title="Party'ye davet et" style="display:none">🤝 Party'ye Davet</button></div>
 <div id="partyPanel"></div>
@@ -158,6 +167,7 @@
 <div id="portalPanel"><h3>TELEPORT</h3><div class="sub">Gitmek istediğin haritaya çift tıkla</div><div id="portalList"></div><button id="portalClose">Kapat</button></div>
 <div id="mapBanner"></div>
 <div id="minimapBox"><div id="minimapTitle">Harita</div><canvas id="minimap" width="170" height="170"></canvas></div>
+<div id="chatBox"><div id="chatLog"></div><div id="chatBar"><button id="chatChBtn" type="button" title="Kanal değiştir (Tab)">Genel</button><input id="chatInput" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter: yaz · /w Nick mesaj"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
@@ -2105,7 +2115,7 @@ ws.onmessage = (ev) => {
     else if (m.mode === 'characters') showCharacters(m);
     else if (m.mode === 'error') authMessage(m.message);
   } else if (m.t === 'welcome') {
-    myId = m.id; $('authScreen').style.display='none'; partyState = { leader: null, members: [] }; renderParty(); hideInvite();
+    myId = m.id; addChat({ ch: 'sys', text: 'Enter: yaz · Tab: kanal değiştir · /w Nick mesaj: fısıltı · /p party · /m harita · /g genel' }); $('authScreen').style.display='none'; partyState = { leader: null, members: [] }; renderParty(); hideInvite();
   } else if (m.t === 'inv') {
     inv = m; renderInv();
   } else if (m.t === 'inspect') {
@@ -2128,6 +2138,8 @@ ws.onmessage = (ev) => {
   } else if (m.t === 'portalOpen') {
     showPortalPanel(m);
   } else if (m.t === 'ammo') { if(myState) myState.arrows=m.arrows; addLog('Ok: '+m.arrows,'#d8c18b');
+  } else if (m.t === 'chat') {
+    addChat(m);
   } else if (m.t === 'log') {
     addLog(m.text, m.color);
   } else if (m.t === 'state') {
@@ -2351,6 +2363,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   sendInput();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (ws.readyState === 1) ws.send(JSON.stringify({t:'dash'})); }
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && myId !== null) { e.preventDefault(); $('chatInput').focus(); return; }
   if (e.code === 'KeyI') toggleInv();
   if (e.code === 'KeyH') $('help').style.display = $('help').style.display === 'none' ? '' : 'none';
   if (e.code === 'KeyM') { mmVisible = !mmVisible; $('minimapBox').style.display = mmVisible ? 'block' : 'none'; }
@@ -2482,6 +2495,53 @@ function updateMinimap(now) {
   g.fillStyle = '#fff'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center'; g.fillText('K', MM_SIZE / 2, 11);
   $('minimapTitle').textContent = (map === 'winter' ? '❄ Kış Toprakları' : '🏝 Başlangıç') + ` · ${Math.round(mp.x)}, ${Math.round(mp.z)}`;
 }
+
+// ---------- Sohbet ----------
+const CHAT_COLORS = { all: '#ffe9a8', map: '#bfe3ff', party: '#9dff9d', whisper: '#ff9bf0', sys: '#aab4bf' };
+const CHAT_TAGS = { all: 'Genel', map: 'Harita', party: 'Party', whisper: 'Fısıltı' };
+const CHAT_SEND = [['all', 'Genel'], ['map', 'Harita'], ['party', 'Party']];
+let chatSendIdx = 0;
+function addChat(m) {
+  const log = $('chatLog'); if (!log) return;
+  const color = CHAT_COLORS[m.ch] || '#fff';
+  const row = document.createElement('div'); row.className = 'cl';
+  if (m.ch === 'sys') {
+    row.style.color = color; row.textContent = m.text;
+  } else {
+    const whisperOut = m.ch === 'whisper' && m.dir === 'to';
+    const other = m.ch === 'whisper' ? (whisperOut ? m.to : m.from) : m.from;
+    const label = whisperOut ? '→ ' + m.to : m.from;
+    row.innerHTML = `<span style="color:${color}">[${CHAT_TAGS[m.ch] || m.ch}]</span> <b class="cn" data-name="${escapeInspectText(other)}" style="color:${color}">${escapeInspectText(label)}</b>: <span style="color:${m.ch === 'whisper' ? color : '#fff'}">${escapeInspectText(m.text)}</span>`;
+  }
+  const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+  log.appendChild(row);
+  while (log.children.length > 80) log.removeChild(log.firstChild);
+  if (stick) log.scrollTop = log.scrollHeight;
+}
+function cycleChatChannel() {
+  chatSendIdx = (chatSendIdx + 1) % CHAT_SEND.length;
+  $('chatChBtn').textContent = CHAT_SEND[chatSendIdx][1];
+  $('chatChBtn').style.color = CHAT_COLORS[CHAT_SEND[chatSendIdx][0]];
+}
+function sendChat() {
+  const input = $('chatInput'), text = input.value.trim();
+  if (text && ws.readyState === 1) ws.send(JSON.stringify({ t: 'chat', ch: CHAT_SEND[chatSendIdx][0], text }));
+  input.value = ''; input.blur();
+}
+$('chatInput').addEventListener('focus', () => { clearMovementInput(); });
+$('chatInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+  else if (e.key === 'Escape') { $('chatInput').value = ''; $('chatInput').blur(); }
+  else if (e.key === 'Tab') { e.preventDefault(); cycleChatChannel(); }
+});
+$('chatChBtn').addEventListener('mousedown', (e) => e.preventDefault());   // odağı yazı kutusundan alma
+$('chatChBtn').addEventListener('click', () => { cycleChatChannel(); $('chatInput').focus(); });
+$('chatLog').addEventListener('click', (e) => {
+  const name = e.target && e.target.dataset && e.target.dataset.name;
+  if (name) { $('chatInput').value = '/w ' + name + ' '; $('chatInput').focus(); }
+});
+renderer.domElement.addEventListener('mousedown', () => $('chatInput').blur());
+cycleChatChannel(); cycleChatChannel(); cycleChatChannel();   // başlangıç rengini Genel'e ayarla
 
 // ---------- Döngü ----------
 const clock = new THREE.Clock();
