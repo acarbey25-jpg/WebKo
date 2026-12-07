@@ -711,6 +711,22 @@ function buildAxe(wood) {
   return g;
 }
 
+// ---- Raptor taşıma sistemi ----
+const RAPT_SCALE = 0.72;
+const RAPT_GRIP = 0.30;                         // sapta elin tuttuğu nokta (silah yerel y)
+const RAPT_HOLD = { arm: -0.5, elb: -1.2 };      // elde duruş: dirsek kıvrık, sap dik
+const RAPT_REACH = { arm: 2.55, elb: -0.95, abd: -0.35 };  // sırttan çekerken omuz üstüne uzanma
+function makeRaptorRig(S) {
+  const Q = THREE.Quaternion, V = THREE.Vector3, E = THREE.Euler;
+  // ELDE: sap yumruktan geçer, dik durur, hilal ağız öne bakar.
+  const handQ = new Q().setFromEuler(new E(1.85, -Math.PI / 2, 0, 'XYZ'));
+  const handPos = new V(0, -0.04 * S, 0).sub(new V(0, RAPT_GRIP * RAPT_SCALE, 0).applyQuaternion(handQ));
+  // SIRTTA: sağ omuz üstünden sol kalçaya çapraz, hilal ağız dışarı (arkaya) bakar.
+  const backQ = new Q().setFromAxisAngle(new V(0, 0, 1), 0.62).multiply(new Q().setFromAxisAngle(new V(0, 1, 0), Math.PI / 2));
+  const backPos = new V(0.20 * S, 0.02 * S, -0.22 * S);
+  return { handQ, handPos, backQ, backPos };
+}
+
 // Raptor: KO tarzı uzun saplı, hilal biçimli tırpan ağzı olan tek elli efsanevi silah.
 function buildRaptor(wood) {
   const g = new THREE.Group();
@@ -866,13 +882,13 @@ function buildHuman(color, classType = 'warrior') {
     if (classType === 'warrior') P['hand' + side].add(axe); else axe.visible = false;
   }
   const raptor = buildRaptor(M(0x624326));
-  // Tutuş noktası sağ avuçta kalır; uzun sap gövdeden öne çıkar.
-  // Hilal ağız karakterin sağına değil, baktığı yöne (+Z) uzanır.
-  raptor.scale.setScalar(0.72);
-  raptor.position.set(-0.035, -0.12 * S, 0.23);
-  raptor.rotation.set(0.10, -Math.PI / 2, -0.08);
+  // Raptor iki pozda yaşar: SIRTTA (spine'a bağlı, çapraz) ve ELDE (sağ bileğe bağlı, sap dik).
+  // Poz değişimi animateEnt içinde (updateRaptorCarry) yumuşakça yapılır.
+  raptor.scale.setScalar(RAPT_SCALE);
   raptor.visible = false;
+  P.raptorRig = makeRaptorRig(S);
   P.handR.add(raptor);
+  raptor.position.copy(P.raptorRig.handPos); raptor.quaternion.copy(P.raptorRig.handQ);
   P.raptor = raptor;
   P.raptorMat = raptor.userData.bladeMat;
   const raptorGlow = noLight();
@@ -1521,7 +1537,7 @@ function createEnt(key, d, isMob) {
     target: new THREE.Vector3(d.x, 0, d.z), px: d.x, pz: d.z,
     phase: 0, amp: 0, t: 0, seed: Math.random() * 6.28, armorShown: null, kind: d.kind || null,
     atk: null, side: 'R', hit: null, pending: 0, alive: true,
-    faceT: 0, faceKey: null, lvl: 0, weapShown: [null, null], weaponGlow: [{active:false,color:0xffcc33},{active:false,color:0xffcc33}], dashAmount: 0, rollProgress: 0,
+    combatUntil: 0, rapC: null, faceT: 0, faceKey: null, lvl: 0, weapShown: [null, null], weaponGlow: [{active:false,color:0xffcc33},{active:false,color:0xffcc33}], dashAmount: 0, rollProgress: 0,
   };
   ents.set(key, e);
   if (!isMob && e.classType === 'archer') attachArcherModel(e);
@@ -1656,18 +1672,51 @@ const ATK = {
     stance:[[0, 0], [0.24, 0.3], [0.44, 1, 'in'], [0.75, 0.7], [1, 0]] },
 };
 
+// Raptor: bir sağdan, bir soldan yatay savurma. Başlangıç/bitiş pozu elde duruş (RAPT_HOLD) ile aynı,
+// böylece vuruşlar arası kopukluk olmaz. abd = sağ kolun yana açılması (negatif = dışa), twist = gövde dönüşü.
+const RAP_STANCE = [[0, 0], [0.22, 0.3], [0.44, 1, 'in'], [0.75, 0.7], [1, 0]];
+ATK.rapR = { dur: 0.5, hit: 0.44,    // sağdan sola (forehand)
+  sh:  [[0, -0.5], [0.22, -0.95], [0.44, -1.35, 'in'], [0.68, -1.0], [1, -0.5]],
+  el:  [[0, -1.2], [0.22, -1.0], [0.44, -0.45, 'in'], [0.68, -0.8], [1, -1.2]],
+  wr:  [[0, 0], [0.22, -0.25], [0.44, 0.85, 'in'], [0.72, 0.4], [1, 0]],
+  abd: [[0, 0], [0.22, -0.65], [0.44, 0.15, 'in'], [1, 0]],
+  osh: [[0, -0.3], [0.22, -0.9], [0.44, 0.2, 'in'], [1, -0.3]],
+  oel: [[0, -0.35], [0.22, -0.5], [0.44, -0.6], [1, -0.35]],
+  twist: [[0, 0], [0.22, -0.95], [0.44, 0.9, 'in'], [0.75, 0.5], [1, 0]],
+  lean:  [[0, 0], [0.22, -0.08], [0.44, 0.22, 'in'], [0.7, 0.1], [1, 0]],
+  lunge: [[0, 0], [0.22, -0.04], [0.44, 0.2, 'in'], [1, 0]],
+  dip:   [[0, 0], [0.22, 0.02], [0.44, 0.06], [1, 0]],
+  stance: RAP_STANCE };
+ATK.rapL = { dur: 0.5, hit: 0.44,    // soldan sağa (backhand)
+  sh:  [[0, -0.5], [0.22, -1.15], [0.44, -1.3, 'in'], [0.68, -1.0], [1, -0.5]],
+  el:  [[0, -1.2], [0.22, -0.8], [0.44, -0.45, 'in'], [0.68, -0.8], [1, -1.2]],
+  wr:  [[0, 0], [0.22, -0.2], [0.44, 0.85, 'in'], [0.72, 0.4], [1, 0]],
+  abd: [[0, 0], [0.22, 0.4], [0.44, -0.75, 'in'], [1, 0]],
+  osh: [[0, -0.3], [0.22, 0.15], [0.44, -0.9, 'in'], [1, -0.3]],
+  oel: [[0, -0.35], [0.22, -0.6], [0.44, -0.8], [1, -0.35]],
+  twist: [[0, 0], [0.22, 0.9], [0.44, -0.95, 'in'], [0.75, -0.5], [1, 0]],
+  lean:  [[0, 0], [0.22, -0.08], [0.44, 0.22, 'in'], [0.7, 0.1], [1, 0]],
+  lunge: [[0, 0], [0.22, -0.04], [0.44, 0.2, 'in'], [1, 0]],
+  dip:   [[0, 0], [0.22, 0.02], [0.44, 0.06], [1, 0]],
+  stance: RAP_STANCE };
+
 // Okçu animasyonları: yayı kaldır, kirişi ger, kısa süre tut ve bırak.
 ATK.archer = { dur: 0.92, hit: 0.78 };
 ATK.powerShot = { dur: 1.28, hit: 0.82 };
 
 // Saldırıyı başlatır, çarpma anına kalan süreyi (sn) döner
 function startAttack(att, style, victimKey) {
-  const def = ATK[style];
-  let side = 'R';
-  if (!att.isMob && style === 'swing' && att.weaponType !== 'raptor') { att.side = att.side === 'L' ? 'R' : 'L'; side = att.side; }
-  else att.side = side;
-  att.atk = { def, t: 0, side, style };
+  let useStyle = style, side = 'R';
+  const raptorOut = !att.isMob && att.weaponType === 'raptor' && att.parts && att.parts.raptor && att.parts.raptor.visible;
+  if (raptorOut && (style === 'swing' || style === 'slam')) {
+    att.rapNext = att.rapNext === 'rapR' ? 'rapL' : 'rapR';    // bir sağdan, bir soldan
+    useStyle = att.rapNext;
+  } else if (!att.isMob && style === 'swing' && att.weaponType !== 'raptor') { att.side = att.side === 'L' ? 'R' : 'L'; side = att.side; }
+  const def = ATK[useStyle];
+  att.side = side;
+  att.atk = { def, t: 0, side, style: useStyle, big: style === 'slam' };
   att.faceT = 0.6; att.faceKey = victimKey;
+  if (raptorOut) att.combatUntil = att.t + 4;                  // vuruş yapan silahı elde tutar
   return def.dur * def.hit;
 }
 
@@ -1701,6 +1750,44 @@ function updateWeaponGlow(e) {
   if (P.crossbowAura) { P.crossbowAura.visible = crossbowActive; if (crossbowActive) animateWeaponAura(P.crossbowAura,e.t,pulse); }
   if (P.crossbowGlow) P.crossbowGlow.intensity = crossbowActive ? 2.1 + pulse * 3.2 : 0;
   if (P.crossbowMat && P.crossbowMat.emissiveIntensity !== undefined) P.crossbowMat.emissiveIntensity = crossbowActive ? 1.5 + pulse * 2.2 : 0;
+}
+
+// Raptor taşıma: c = 0 sırtta, 1 elde. Savaşta (hedef seçili / vuruş yapıyor / son 4 sn) ele alınır,
+// bunun dışında sırtta çapraz taşınır. Geçişte sağ kol omuz üstüne uzanıp silahı çeker / yerine bırakır.
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+function updateRaptorCarry(e, dt, J) {
+  const P = e.parts, R = P.raptorRig, W = P.raptor;
+  const want = (e.t < (e.combatUntil || 0) || e.atk) ? 1 : 0;
+  if (e.rapC == null) {                                   // ilk kare: doğrudan yerine koy
+    e.rapC = want;
+    const par = want ? P.handR : P.spine;
+    if (W.parent !== par) par.add(W);
+    e.rapFromPos = (want ? R.handPos : R.backPos).clone(); e.rapFromQuat = (want ? R.handQ : R.backQ).clone();
+  }
+  const dc = want - e.rapC;
+  e.rapC += Math.sign(dc) * Math.min(Math.abs(dc), dt / 0.5);
+  const c = e.rapC;
+  const par = c > 0.45 ? P.handR : P.spine;
+  if (W.parent !== par) {                                 // dünya konumunu koruyarak el <-> sırt
+    par.attach(W); W.scale.setScalar(RAPT_SCALE);
+    e.rapFromPos = W.position.clone(); e.rapFromQuat = W.quaternion.clone();
+  }
+  if (c > 0.45) {
+    const s = sstep(clamp01((c - 0.45) / 0.55));
+    W.position.lerpVectors(e.rapFromPos, R.handPos, s);
+    W.quaternion.copy(e.rapFromQuat).slerp(R.handQ, s);
+  } else {
+    const s = sstep(clamp01((0.45 - c) / 0.45));
+    W.position.lerpVectors(e.rapFromPos, R.backPos, s);
+    W.quaternion.copy(e.rapFromQuat).slerp(R.backQ, s);
+  }
+  // Kol: dinlenme/yürüme -> omuz üstüne uzan -> elde duruş
+  const reach = c < 0.45 ? sstep(c / 0.45) : 1 - sstep((c - 0.45) / 0.55);
+  const hold = c < 0.45 ? 0 : sstep((c - 0.45) / 0.55);
+  const r = J.R;
+  r.arm = lerp(lerp(r.arm, RAPT_REACH.arm, reach), RAPT_HOLD.arm, hold);
+  r.elb = lerp(lerp(r.elb, RAPT_REACH.elb, reach), RAPT_HOLD.elb, hold);
+  r.abd = RAPT_REACH.abd * reach;
 }
 
 function animateEnt(e, dt) {
@@ -1742,6 +1829,7 @@ function animateEnt(e, dt) {
     J.L.thigh = lerp(J.L.thigh, -0.45, dash); J.R.thigh = lerp(J.R.thigh, 0.35, dash);
     J.L.knee = lerp(J.L.knee, 0.75, dash); J.R.knee = lerp(J.R.knee, 0.35, dash);
   }
+  if (!e.isMob && P.raptorRig && P.raptor && P.raptor.visible) updateRaptorCarry(e, dt, J);
   let lunge = 0, dip = 0, stance = 0, headP = 0, crouch = false;
 
   // --- Saldırı ---
@@ -1758,6 +1846,7 @@ function animateEnt(e, dt) {
       m.arm = lerp(m.arm, kf(p, d.sh), env);
       m.elb = lerp(m.elb, kf(p, d.el), env);
       m.wr = kf(p, d.wr) * env;
+      if (d.abd) m.abd = lerp(m.abd || 0, kf(p, d.abd), env);
       const o = J[off];
       if (d.both) {
         o.arm = lerp(o.arm, kf(p, d.sh), env); o.elb = lerp(o.elb, kf(p, d.el), env); o.wr = kf(p, d.wr) * env;
@@ -1863,6 +1952,7 @@ function animateEnt(e, dt) {
     const j = J[sd];
     P['leg' + sd].rotation.x = j.thigh; P['shin' + sd].rotation.x = j.knee; P['foot' + sd].rotation.x = j.foot;
     P['arm' + sd].rotation.x = j.arm; P['fore' + sd].rotation.x = j.elb; P['hand' + sd].rotation.x = j.wr;
+    if (P.raptorRig) P['arm' + sd].rotation.z = (sd === 'L' ? 0.07 : -0.07) + (j.abd || 0);
   }
 
   // Harici 3D okçu modeli kendi iskeletinde durumuna göre canlandırılır.
@@ -1934,8 +2024,23 @@ function crescentGeo(R, W, a0, a1, n = 20) {
   return g;
 }
 const slashGeos = {};
-function spawnSlash(att, style) {
+function spawnSlash(att, style, rapStyle) {
   const big = style === 'slam';
+  if (rapStyle) {   // raptor: yatay hilal iz; rapR sağdan sola, rapL soldan sağa
+    const g = slashGeos.rap || (slashGeos.rap = crescentGeo(1.55, 0.6, 1.95, -0.45));
+    const m = new THREE.MeshBasicMaterial({ color: big ? 0xffb066 : 0xffe08a, vertexColors: true, transparent: true,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mesh = new THREE.Mesh(g, m);
+    const holder = new THREE.Group(), yaw = att.model.rotation.y;
+    holder.position.set(att.group.position.x + Math.sin(yaw) * 0.2, att.parts.chestY - 0.15, att.group.position.z + Math.cos(yaw) * 0.2);
+    holder.rotation.y = yaw - Math.PI / 2;
+    mesh.rotation.x = Math.PI / 2 - 0.22;
+    if (rapStyle === 'rapL') mesh.scale.y = -1;
+    holder.add(mesh);
+    const sc = big ? 1.25 : 1;
+    addFx(holder, 0.24, (k) => { holder.scale.setScalar((0.9 + k * 0.25) * sc); m.opacity = 1 - k * k; }, [m]);
+    return;
+  }
   const g = slashGeos[big ? 'big' : 'sm'] || (slashGeos[big ? 'big' : 'sm'] = big ? crescentGeo(1.6, 0.8, 2.1, -0.55) : crescentGeo(1.3, 0.55, 1.95, -0.45));
   const m = new THREE.MeshBasicMaterial({ color: big ? 0xffb066 : 0xdff3ff, vertexColors: true, transparent: true,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -2153,7 +2258,7 @@ function handleHit(h) {
       const big = crit || h.projectile === 'fireball';
       later(delay, () => { const t2 = new THREE.Vector3(); if (att.parts.staffOrb) att.parts.staffOrb.getWorldPosition(t2); else t2.copy(tip); spawnHolyOrb(t2, victim.group.position, big, travel); });
       delay += travel;
-    } else if (style !== 'stab') later(Math.max(0, delay - 0.09), () => spawnSlash(att, style));
+    } else if (style !== 'stab') { const rs = att.atk && att.atk.style && att.atk.style.startsWith('rap') ? att.atk.style : null; later(Math.max(0, delay - 0.09), () => spawnSlash(att, style, rs)); }
   }
   if (victim) victim.pending++;
   later(delay, () => {
@@ -2691,6 +2796,7 @@ ws.onmessage = (ev) => {
       e.group.userData.playerId = p.id;
       e.target.set(p.x, p.air || 0, p.z);   // hücum / geri atılma sırasında havalanır
       e.back = !!p.back;
+      if (p.target !== null && p.target !== undefined && !p.dead) e.combatUntil = e.t + 4;   // mob seçili: raptor ele gelir
       e.dashAmount = THREE.MathUtils.lerp(e.dashAmount, (p.dash && !p.back) ? 1 : 0, 0.32);
       if (p.chg) { if (!e.wasChg) spawnGroundBurst(e.group.position, 0xffb347); spawnTrailPuff(e.group.position, 0xffb347, 0.7); }
       if (p.back) { if (!e.wasBack) spawnGroundBurst(e.group.position, 0xcde8ff); spawnTrailPuff(e.group.position, 0xcde8ff, 0.45); }
