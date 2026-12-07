@@ -897,9 +897,14 @@ let nextId = 1;
 let hits = []; // bu tick'te olan vuruşlar (hasar yazıları için)
 
 const mobs = [];
+// Her haritada 8 ayrı spawn slotu: her yaratık türüne 2 slot, her slotta 6 mob.
+const MOBS_PER_SLOT = 6;
+const SLOTS_PER_SPECIES = 2;
 const MOB_ZONES = [
-  {x:-58,z:-30}, {x:0,z:-62}, {x:58,z:-30}, {x:58,z:42},
-  {x:-58,z:42}, {x:0,z:5}
+  {x:-66,z:-34}, {x:-25,z:-69},
+  {x:25,z:-69},  {x:66,z:-34},
+  {x:66,z:34},   {x:25,z:69},
+  {x:-25,z:69},  {x:-66,z:34}
 ];
 const MAIN_SPECIES = [
   {kind:'worm', name:'Worm', min:1, max:5, count:2},
@@ -913,19 +918,18 @@ const WINTER_SPECIES = [
   {kind:'spider', name:'Örümcek', min:25, max:30, count:3},
   {kind:'bat', name:'Yarasa', min:30, max:35, count:3},
 ];
-// Harita başına mob sayıları türlerin spawn slot toplamından hesaplanır.
-const MAIN_MOB_COUNT = MAIN_SPECIES.reduce((total, species) => total + species.count, 0);
-const WINTER_MOB_COUNT = WINTER_SPECIES.reduce((total, species) => total + species.count, 0);
 function initMob(m) {
   const local = m.local !== undefined ? m.local : m.id;
   const speciesList = m.map === 'winter' ? WINTER_SPECIES : MAIN_SPECIES;
-  const slotSize = m.map === 'winter' ? 3 : 2;
-  const speciesIndex = Math.floor(local / slotSize) % speciesList.length;
+  const mobsPerSpecies = SLOTS_PER_SPECIES * MOBS_PER_SLOT;
+  const speciesIndex = Math.floor(local / mobsPerSpecies) % speciesList.length;
   const species = speciesList[speciesIndex];
-  const slot = local % slotSize;
-  const zone = MOB_ZONES[speciesIndex];
-  const a = (slot / species.count) * Math.PI * 2 + speciesIndex * 0.37;
-  const r = 3.5 + slot * 1.8;
+  const withinSpecies = local % mobsPerSpecies;
+  const slot = Math.floor(withinSpecies / MOBS_PER_SLOT); // türün 1. veya 2. slotu
+  const member = withinSpecies % MOBS_PER_SLOT;            // slot içindeki 6 mobdan biri
+  const zone = MOB_ZONES[speciesIndex * SLOTS_PER_SPECIES + slot];
+  const a = (member / MOBS_PER_SLOT) * Math.PI * 2 + speciesIndex * 0.37 + slot * 0.19;
+  const r = 4.2 + (member % 2) * 1.6;
   const x = zone.x + Math.cos(a) * r + rand(-0.7,0.7);
   const z = zone.z + Math.sin(a) * r + rand(-0.7,0.7);
   m.homeX = x; m.homeZ = z;
@@ -935,6 +939,8 @@ function initMob(m) {
   m.x = x; m.z = z; m.tx = x; m.tz = z;
   m.alive = true; m.nextWander = 0; m.lastAttack = 0;
 }
+const MAIN_MOB_COUNT = MAIN_SPECIES.length * SLOTS_PER_SPECIES * MOBS_PER_SLOT; // 48
+const WINTER_MOB_COUNT = WINTER_SPECIES.length * SLOTS_PER_SPECIES * MOBS_PER_SLOT; // 48
 for (let i = 0; i < MAIN_MOB_COUNT; i++) { const m = { id:i, map:'main', local:i }; initMob(m); mobs.push(m); }
 const boss = {
   id: MAIN_MOB_COUNT, map:'winter', kind:'boss', name:'Kadim Muhafız', lvl:50,
@@ -1227,6 +1233,19 @@ function handleChat(p, m) {
   if (text[0] === '/') {
     const mt = text.match(/^\/(\S+)\s*(.*)$/);
     const cmd = mt ? mt[1].toLowerCase() : '', rest = mt ? mt[2] : '';
+    if (cmd === 'n') {
+      if (!p.isGM) return log(p, 'Bu duyuruyu yalnızca GM gönderebilir.', '#ff8888');
+      text = cleanChatText(rest);
+      if (!text) return log(p, 'Kullanım: /n Duyuru metni', '#ff8888');
+      const now = Date.now();
+      p.chatTimes = (p.chatTimes || []).filter(t => now - t < CHAT_BURST_MS);
+      if (p.chatTimes.length && now - p.chatTimes[p.chatTimes.length - 1] < CHAT_MIN_GAP_MS) return;
+      if (p.chatTimes.length >= CHAT_BURST) return log(p, 'Çok hızlı duyuru gönderiyorsun, biraz bekle.', '#ffb4a8');
+      p.chatTimes.push(now);
+      const notice = { t: 'chat', ch: 'notice', from: p.name, text };
+      for (const q of players.values()) if (q && !q.isBot) sendTo(q, notice);
+      return;
+    }
     if (cmd === 'p' || cmd === 'm' || cmd === 'g') { ch = cmd === 'p' ? 'party' : cmd === 'm' ? 'map' : 'all'; text = rest; }
     else if (cmd === 'w') {
       const wm = rest.match(/^(\S+)\s+(.+)$/);
