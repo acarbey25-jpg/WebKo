@@ -1071,13 +1071,13 @@ function useSkill(p, n, now, request = {}) {
     consumeStack(p, potIndex); syncPotionCounts(p); sendInv(p); p.mana += gain; p.cd[3] = now + CD[3];
     hits.push({ key: 'p' + p.id, text: '+' + gain, kind: 'mana', by: 'p' + p.id });
   } else if (n === 4) {
-    if (!useClassSkill(p, now)) return;
+    if (!useClassSkill(p, now, request)) return;
   }
   persistPlayer(p);
 }
 
 // ---------- 4. tuş: sınıf yeteneği ----------
-function useClassSkill(p, now) {
+function useClassSkill(p, now, request = {}) {
   const cls = SKILL4_MANA[p.classType] ? p.classType : 'warrior';
   const manaCost = SKILL4_MANA[cls];
   if (p.mana < manaCost) { log(p, 'Yeterli mana yok.'); return false; }
@@ -1097,7 +1097,7 @@ function useClassSkill(p, now) {
     let struck = 0;
     for (const mob of mobs) {
       if (!mob.alive || mob.map !== p.map || Math.hypot(mob.x - aimX, mob.z - aimZ) > MAGE_NOVA_RADIUS) continue;
-      const dmg = Math.round((10 + p.lvl * 2.4 + randInt(0, 8) + p.bonus.atk) * 1.65);
+      const dmg = Math.round((8 + p.lvl * 2 + randInt(0, 6) + p.bonus.atk) * CHARGE_MULT * 2); // Savaşçı 4. skill hasarının 2 katı
       mob.hp -= dmg; struck++;
       hits.push({ key: 'm' + mob.id, text: dmg + '!', kind: 'crit', by: 'p' + p.id, projectile: 'nova' });
       if (mob.hp <= 0) killMob(mob, p, now);
