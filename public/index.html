@@ -2239,7 +2239,7 @@ function fillUpgradeSelects() {
   const itemSel = $('upgradeItem'), scrollSel = $('upgradeScroll'), charmSel = $('upgradeCharm');
   if (!itemSel || !scrollSel || !charmSel) return;
   const currentItem = itemSel.value, currentScroll = scrollSel.value, currentCharm = charmSel.value;
-  const upgradeable = inv.bag.map((it,i)=>({it,i})).filter(x=>x.it && !['upgradeScroll','protectionCharm'].includes(x.it.type) && ['weapon','bow','head','arms','chest','legs','feet','ring','earring','necklace','belt'].includes(x.it.type));
+  const upgradeable = inv.bag.map((it,i)=>({it,i})).filter(x=>x.it && !['upgradeScroll','protectionCharm'].includes(x.it.type) && ['weapon','raptor','bow','crossbow','staff','shield','head','arms','chest','legs','feet','ring','earring','necklace','belt'].includes(x.it.type));
   const scrolls = inv.bag.map((it,i)=>({it,i})).filter(x=>x.it && x.it.type==='upgradeScroll');
   const charms = inv.bag.map((it,i)=>({it,i})).filter(x=>x.it && x.it.type==='protectionCharm');
   itemSel.innerHTML = upgradeable.length ? upgradeable.map(x=>`<option value="${x.i}">${x.it.name}${x.it.plus?' +'+x.it.plus:''} · ${RARITY[x.it.rarity].name}</option>`).join('') : '<option value="">Yükseltilebilir item yok</option>';
