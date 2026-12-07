@@ -233,14 +233,15 @@ for(let i=0;i<18000;i++){ const x=Math.random()*512,y=Math.random()*512; gctx.fi
 const grassTex = new THREE.CanvasTexture(groundCanvas); grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping; grassTex.repeat.set(8,8);
 const islandShape = new THREE.Shape();
 islandShape.moveTo(-45,-26); islandShape.bezierCurveTo(-49,-12,-43,5,-46,18); islandShape.bezierCurveTo(-42,34,-28,45,-12,43); islandShape.bezierCurveTo(3,48,18,43,31,39); islandShape.bezierCurveTo(45,32,48,16,44,2); islandShape.bezierCurveTo(49,-14,39,-33,24,-39); islandShape.bezierCurveTo(8,-47,-11,-43,-24,-39); islandShape.bezierCurveTo(-37,-40,-44,-36,-45,-26);
+islandShape.scale(2,2);
 const islandGeo = new THREE.ShapeGeometry(islandShape, 28); islandGeo.rotateX(-Math.PI/2);
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshLambertMaterial({color:0x315f78})); sea.rotation.x=-Math.PI/2; sea.position.y=-1.15; mainWorld.add(sea);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(360,360),new THREE.MeshLambertMaterial({color:0x315f78})); sea.rotation.x=-Math.PI/2; sea.position.y=-1.15; mainWorld.add(sea);
 const ground = new THREE.Mesh(islandGeo, new THREE.MeshLambertMaterial({ map:grassTex, color:0xffffff })); ground.position.y=-0.12; mainWorld.add(ground);
 // Çevrede kıyı kayaları ve çim tümsekleri.
 const nature = new THREE.Group(); mainWorld.add(nature);
 // Doğal çevre InstancedMesh ile çizilir: yüzlerce ayrı draw call yerine az sayıda toplu çizim.
 const _dummy = new THREE.Object3D();
-const treeCount = 54, rockCount = 42, grassCount = 150;
+const treeCount = 108, rockCount = 84, grassCount = 300;
 const trunkMat = new THREE.MeshLambertMaterial({color:0x68462b});
 const crownMats = [0x315f35,0x3d7540,0x4d8746].map(color=>new THREE.MeshLambertMaterial({color}));
 const rockMat = new THREE.MeshLambertMaterial({color:0x77796e});
@@ -251,7 +252,7 @@ const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.75,0),r
 const grassMeshes = grassMats.map(mat=>new THREE.InstancedMesh(new THREE.ConeGeometry(.09,.62,4),mat,grassCount));
 let ti=0;
 for(let i=0;i<treeCount;i++){
-  const a=i/treeCount*Math.PI*2, rx=43+Math.sin(i*2.4)*2, rz=38+Math.cos(i*1.7)*2;
+  const a=i/treeCount*Math.PI*2, rx=86+Math.sin(i*2.4)*4, rz=76+Math.cos(i*1.7)*4;
   const x=rx*Math.cos(a), z=rz*Math.sin(a);
   if(Math.hypot(x,z-38)<=13) continue;
   const scale=.75+Math.random()*.55;
@@ -267,7 +268,7 @@ for(let i=0;i<treeCount;i++){
 trunkMesh.count=ti; trunkMesh.instanceMatrix.needsUpdate=true; nature.add(trunkMesh);
 for(const mesh of crownMeshes){mesh.count=ti;mesh.instanceMatrix.needsUpdate=true;nature.add(mesh);}
 for(let i=0;i<rockCount;i++){
-  const a=i*2.399, rr=35+(i%5)*1.5, scale=.55+Math.random()*.65;
+  const a=i*2.399, rr=70+(i%5)*3, scale=.55+Math.random()*.65;
   _dummy.position.set(Math.cos(a)*rr,.35*scale,Math.sin(a)*rr);
   _dummy.rotation.set(Math.random(),Math.random(),Math.random());
   _dummy.scale.set(1.25*scale,.8*scale,scale); _dummy.updateMatrix(); rockMesh.setMatrixAt(i,_dummy.matrix);
@@ -275,7 +276,7 @@ for(let i=0;i<rockCount;i++){
 rockMesh.instanceMatrix.needsUpdate=true; nature.add(rockMesh);
 const grassCounts=[0,0,0];
 for(let i=0;i<grassCount;i++){
-  const x=(Math.random()-.5)*82,z=(Math.random()-.5)*72;
+  const x=(Math.random()-.5)*164,z=(Math.random()-.5)*144;
   if(Math.hypot(x,z-38)<=13 || Math.hypot(x+35,z+35)<=10) continue;
   for(let k=0;k<3;k++){
     const idx=grassCounts[k]++;
@@ -374,7 +375,7 @@ const sctx = snowCanvas.getContext('2d'); sctx.fillStyle = '#c3d3e0'; sctx.fillR
 const snowSpecks = ['rgba(255,255,255,.35)','rgba(150,185,215,.14)','rgba(120,160,195,.10)'];
 for (let i=0;i<16000;i++) { sctx.fillStyle = snowSpecks[Math.floor(wRand()*3)]; sctx.fillRect(wRand()*512, wRand()*512, 1+wRand()*3, 1+wRand()*2); }
 const snowTex = new THREE.CanvasTexture(snowCanvas); snowTex.wrapS = snowTex.wrapT = THREE.RepeatWrapping; snowTex.repeat.set(14,14);
-const snowGround = new THREE.Mesh(new THREE.PlaneGeometry(150,150), new THREE.MeshLambertMaterial({map:snowTex})); snowGround.rotation.x=-Math.PI/2; snowGround.position.y=-0.12; winterWorld.add(snowGround);
+const snowGround = new THREE.Mesh(new THREE.PlaneGeometry(200,200), new THREE.MeshLambertMaterial({map:snowTex})); snowGround.rotation.x=-Math.PI/2; snowGround.position.y=-0.12; winterWorld.add(snowGround);
 
 // Buz yamaları
 for (const [ix,iz,ir] of [[-14,12,4.2],[18,6,3.4],[-6,-34,4.8],[40,-30,3.6]]) {
@@ -382,7 +383,7 @@ for (const [ix,iz,ir] of [[-14,12,4.2],[18,6,3.4],[-6,-34,4.8],[40,-30,3.6]]) {
 }
 
 // Mob bölgeleri sunucudakiyle aynı (kar ağaçları bu alanlardan uzak durur)
-const WINTER_ZONES = [{x:-29,z:-12},{x:5,z:-31},{x:32,z:-12},{x:29,z:28}];
+const WINTER_ZONES = [{x:-58,z:-30},{x:0,z:-62},{x:58,z:-30},{x:58,z:42}];
 const winterClear = (x,z) => Math.hypot(x,z-38) < 12.5 || WINTER_ZONES.some(zn => Math.hypot(x-zn.x,z-zn.z) < 9);
 
 // Karlı çam ormanı (InstancedMesh)
@@ -422,6 +423,24 @@ for (let tries=0; tries<400 && rn<ROCK_N; tries++) {
   rn++;
 }
 for (const mesh of [wRocks,wRockCaps]) { mesh.count = rn; mesh.instanceMatrix.needsUpdate = true; winterWorld.add(mesh); }
+
+// Harabe yapılar: kış haritasına keşif noktaları ve silüet kazandırır.
+const ruinStone = new THREE.MeshLambertMaterial({color:0x77818a});
+const ruinDark = new THREE.MeshLambertMaterial({color:0x4e5963});
+function addWinterRuin(x,z,rot=0) {
+  const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot; winterWorld.add(g);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(12,.7,9),ruinDark); base.position.y=.1; g.add(base);
+  for (const [px,pz,ht] of [[-5,-3,4],[5,-3,5],[-5,3,3],[5,3,4.5]]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.1,ht,1.1),ruinStone); pillar.position.set(px,ht/2+.35,pz); g.add(pillar);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(11,.9,1.2),ruinStone); lintel.position.set(0,4.7,-3); g.add(lintel);
+  const brokenWall = new THREE.Mesh(new THREE.BoxGeometry(7,2.2,.8),ruinStone); brokenWall.position.set(-1,1.45,3); brokenWall.rotation.z=.08; g.add(brokenWall);
+  const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2,0),ruinDark); rubble.position.set(7,.55,1); rubble.scale.set(1.5,.6,1); g.add(rubble);
+}
+addWinterRuin(-28,20,.25);
+addWinterRuin(28,-18,-.35);
+addWinterRuin(4,-88,.12);
+addWinterRuin(-82,-48,-.2);
 
 // Buz kristalleri
 const CRYSTAL_N = 40;
@@ -951,7 +970,8 @@ function buildDog() {
 const GOBLIN_COLORS = { 1: 0x8fc04f, 2: 0x6fa84a, 3: 0xb5753d };
 function mobColor(kind, lvl) {
   if (kind === 'boss') return 0x8e2020;
-  if (kind === 'dog') return lvl >= 36 ? 0x4c4037 : lvl >= 18 ? 0x77716a : 0xa77b50;
+  const speciesColors = {worm:0x8b6a45,goblin:0x8fc04f,dog:0xa77b50,crow:0x333b49,snake:0x6c9b55,bear:0x574638,spider:0x49394f,bat:0x66516f};
+  if (speciesColors[kind]) return speciesColors[kind];
   return lvl >= 36 ? 0x9a613d : lvl >= 18 ? 0x6e9b42 : 0x8fc04f;
 }
 
@@ -2758,7 +2778,7 @@ function getGroundAim(clientX, clientY) {
   const dx = hit.point.x-px, dz = hit.point.z-pz, d = Math.hypot(dx,dz);
   const maxR = 10;
   const scale = d > maxR ? maxR/d : 1;
-  return {x:THREE.MathUtils.clamp(px+dx*scale,-49.5,49.5), z:THREE.MathUtils.clamp(pz+dz*scale,-49.5,49.5)};
+  return {x:THREE.MathUtils.clamp(px+dx*scale,-99.5,99.5), z:THREE.MathUtils.clamp(pz+dz*scale,-99.5,99.5)};
 }
 renderer.domElement.addEventListener('mousemove', (e) => {
   if (!mageNovaAiming || !mageNovaMarker) return;
@@ -2804,12 +2824,12 @@ renderer.domElement.addEventListener('mousedown', (e) => {
 });
 
 // ---------- Mini harita ----------
-// Dünya -50..50 → 0..170 px. Yukarı = -z, sağ = +x (kamerayla aynı yön).
-const MM_SIZE = 170, MM_S = MM_SIZE / 100;
+// Dünya -100..100 → 0..170 px. Yukarı = -z, sağ = +x (kamerayla aynı yön).
+const MM_SIZE = 170, MM_S = MM_SIZE / 200;
 const mmCtx = $('minimap').getContext('2d');
 const mmBg = {};
 let mmVisible = true, mmLast = 0;
-const mmX = (x) => (x + 50) * MM_S, mmY = (z) => (z + 50) * MM_S;
+const mmX = (x) => (x + 100) * MM_S, mmY = (z) => (z + 100) * MM_S;
 function mmBuildBg(mapId) {
   const c = document.createElement('canvas'); c.width = c.height = MM_SIZE;
   const g = c.getContext('2d');
@@ -2819,7 +2839,7 @@ function mmBuildBg(mapId) {
     for (const [ix, iz, ir] of [[-14,12,4.2],[18,6,3.4],[-6,-34,4.8],[40,-30,3.6]]) { g.beginPath(); g.arc(mmX(ix), mmY(iz), ir * MM_S, 0, Math.PI * 2); g.fill(); }
   } else {
     g.fillStyle = '#315f78'; g.fillRect(0, 0, MM_SIZE, MM_SIZE);
-    const P = (x, y) => [mmX(x), (50 - y) * MM_S];   // ada şekli: dünya z = -y
+    const P = (x, y) => [mmX(x), (100 - y) * MM_S];   // ada şekli: dünya z = -y
     const B = (a, b, c2, d, e, f) => g.bezierCurveTo(...P(a, b), ...P(c2, d), ...P(e, f));
     g.beginPath(); g.moveTo(...P(-45, -26));
     B(-49,-12,-43,5,-46,18); B(-42,34,-28,45,-12,43); B(3,48,18,43,31,39); B(45,32,48,16,44,2);
