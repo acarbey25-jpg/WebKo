@@ -179,6 +179,15 @@ function eskiArayuz(list) {
   /* ayar düğmeleri FPS düğmesinin yanında */
   body #settingsBtn { position:fixed; top:10px; right:40px; left:auto; bottom:auto; z-index:31; width:25px; height:25px; padding:0; }
   body #layoutBtn { position:fixed; top:10px; right:70px; left:auto; bottom:auto; z-index:31; width:25px; height:25px; padding:0; }
+  /* Toplu satış */
+  body #inv { z-index: 26; }   /* mini harita çantanın alt sırasını kapatmasın */
+  #multiSellBtn { margin-left:auto; padding:8px 10px; border:1px solid #9b854b; border-radius:7px; background:#4c4026; color:#fff; font-weight:bold; font-size:12px; cursor:pointer; }
+  #multiSellBtn.on { background:#303943; border-color:#8fa0b0; }
+  #inv.picking .islot { cursor:pointer; }
+  #inv.picking #sellDrop { cursor:pointer; border-style:solid; }
+  .islot.picked { outline:3px solid #ff5a4a; outline-offset:-1px; }
+  .islot.picked::after { content:'✓'; position:absolute; top:-5px; left:-4px; width:17px; height:17px; border-radius:50%; background:#d8362a; color:#fff; font:bold 12px/17px sans-serif; text-align:center; }
+  #sellConfirmName { max-height:180px; overflow-y:auto; }
 </style>
 </head>
 <body>
@@ -208,10 +217,10 @@ function eskiArayuz(list) {
 <div id="inv">
   <div class="inv-head"><b>Envanter</b><span>💰 <span id="invCoins">0</span></span><span class="x" id="invClose">✕</span></div>
   <div class="inv-top"><div id="eqGrid"></div><div id="eqStats"></div></div>
-  <div id="bagTools"><div class="inv-title">Çanta (24)</div><div id="sellDrop">SELL<small>Itemi buraya sürükle</small></div></div>
+  <div id="bagTools"><div class="inv-title">Çanta (24)</div><button id="multiSellBtn" type="button">Toplu Seç</button><div id="sellDrop">SELL<small id="sellHint">Itemi buraya sürükle</small></div></div>
   <div id="bagGrid"></div>
 </div>
-<div id="sellConfirm"><div class="sell-card"><div style="font-size:22px">💰</div><div id="sellConfirmName"></div><div>İtemi satmak istiyor musun ?</div><div id="sellConfirmPrice"></div><div class="sell-actions"><button id="sellCancel" type="button">Hayır</button><button id="sellAccept" type="button">Evet</button></div></div></div>
+<div id="sellConfirm"><div class="sell-card"><div style="font-size:22px">💰</div><div id="sellConfirmName"></div><div id="sellQuestion">İtemi satmak istiyor musun ?</div><div id="sellConfirmPrice"></div><div class="sell-actions"><button id="sellCancel" type="button">Hayır</button><button id="sellAccept" type="button">Evet</button></div></div></div>
 <div id="inspectOverlay"><div id="inspectCard">
   <div id="inspectHead"><div><h3 id="inspectName">Oyuncu</h3><div class="inspect-meta" id="inspectMeta"></div></div><button id="inspectClose" type="button">✕</button></div>
   <div class="inv-top"><div id="inspectEqGrid"></div><div id="inspectStats"></div></div>
@@ -2305,7 +2314,7 @@ function wireSlot(el, kind, key) {
   el.addEventListener('mousemove', (e) => { tip.style.left = Math.min(e.clientX + 14, innerWidth - 240) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
   el.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
   el.addEventListener('dblclick', () => {
-    if (!getItem(kind, key)) return;
+    if (multiSell || !getItem(kind, key)) return;
     if (['upgradeScroll','protectionCharm','hpPotion','mpPotion'].includes(getItem(kind,key).type)) return;
     tip.style.display = 'none';
     ws.send(JSON.stringify(kind === 'bag' ? { t: 'equip', from: key } : { t: 'unequip', slot: key }));
@@ -2339,6 +2348,45 @@ for (let i = 0; i < BAG_SIZE; i++) {
   $('bagGrid').appendChild(d);
 }
 
+// ---------- Toplu satış: "Toplu Seç" → eşyaları işaretle → SELL → onay ----------
+let multiSell = false, pendingBulk = null;
+const picked = new Map();   // çanta yuvası -> eşya uid
+const sellQty = (it) => ['upgradeScroll','protectionCharm','hpPotion','mpPotion'].includes(it.type) ? Math.max(1, Number(it.qty) || 1) : 1;
+const pickedItems = () => [...picked.keys()].sort((a, b) => a - b).map((i) => ({ from: i, it: inv.bag[i] }));
+const pickedTotal = () => pickedItems().reduce((n, x) => n + Number(x.it.price || 0) * sellQty(x.it), 0);
+function paintPicks() {
+  // Satılan / yeri değişen eşyanın işareti düşer.
+  for (const [i, uid] of picked) if (!inv.bag[i] || inv.bag[i].uid !== uid) picked.delete(i);
+  bagEls.forEach((el, i) => el.classList.toggle('picked', picked.has(i)));
+  $('sellHint').textContent = !multiSell ? 'Itemi buraya sürükle' : picked.size ? `${picked.size} eşya · ${pickedTotal()} coin` : 'Eşyalara tıkla';
+}
+function setMultiSell(on) {
+  multiSell = on; picked.clear(); tip.style.display = 'none';
+  $('inv').classList.toggle('picking', on);
+  $('multiSellBtn').classList.toggle('on', on);
+  $('multiSellBtn').textContent = on ? 'Vazgeç' : 'Toplu Seç';
+  bagEls.forEach((el) => { el.draggable = !on; });
+  paintPicks();
+}
+$('multiSellBtn').addEventListener('click', () => setMultiSell(!multiSell));
+bagEls.forEach((el, i) => el.addEventListener('click', () => {
+  const it = inv.bag[i];
+  if (!multiSell || !it) return;
+  if (picked.has(i)) picked.delete(i); else picked.set(i, it.uid);
+  tip.style.display = 'none';
+  paintPicks();
+}));
+$('sellDrop').addEventListener('click', () => {
+  if (!multiSell || !picked.size) return;
+  const list = pickedItems();
+  pendingBulk = list.map((x) => ({ from: x.from, uid: x.it.uid }));
+  $('sellConfirmName').innerHTML = list.map((x) => `<div style="color:${RARITY[x.it.rarity].color}">${x.it.name}${x.it.plus ? ' +' + x.it.plus : ''}${sellQty(x.it) > 1 ? ' x' + sellQty(x.it) : ''}</div>`).join('');
+  $('sellQuestion').textContent = `${list.length} eşyayı topluca satmak istiyor musun?`;
+  $('sellConfirmPrice').textContent = `Toplam: ${pickedTotal()} coin`;
+  tip.style.display = 'none';
+  $('sellConfirm').style.display = 'flex';
+});
+
 // SELL alanına bırakılan item için önce kullanıcı onayı alınır.
 let pendingSellIndex = null;
 const sellDrop = $('sellDrop');
@@ -2358,9 +2406,13 @@ sellDrop.addEventListener('drop', (e) => {
   tip.style.display = 'none';
   sellConfirm.style.display = 'flex';
 });
-function closeSellConfirm() { sellConfirm.style.display = 'none'; pendingSellIndex = null; }
+function closeSellConfirm() { sellConfirm.style.display = 'none'; pendingSellIndex = null; pendingBulk = null; $('sellQuestion').textContent = 'İtemi satmak istiyor musun ?'; }
 $('sellCancel').addEventListener('click', closeSellConfirm);
 $('sellAccept').addEventListener('click', () => {
+  if (pendingBulk) {
+    ws.send(JSON.stringify({ t: 'sellMany', items: pendingBulk }));
+    closeSellConfirm(); setMultiSell(false); return;
+  }
   if (pendingSellIndex === null || !inv.bag[pendingSellIndex]) { closeSellConfirm(); return; }
   const from = pendingSellIndex;
   closeSellConfirm();
@@ -2383,6 +2435,7 @@ function paintSlot(el, it, placeholder) {
 function renderInv() {
   for (const k of Object.keys(eqEls)) paintSlot(eqEls[k], inv.equip[k], SLOT_LABEL[k]);
   bagEls.forEach((el, i) => paintSlot(el, inv.bag[i], ''));
+  if (bagEls.length) paintPicks();
   const b = inv.bonus || { atk: 0, def: 0, hp: 0, mp: 0 };
   const red = Math.round(100 - 3000 / (30 + b.def));
   $('eqStats').innerHTML =
@@ -2437,7 +2490,7 @@ function toggleInv(force) {
   const el = $('inv');
   const open = force !== undefined ? force : el.style.display !== 'block';
   el.style.display = open ? 'block' : 'none';
-  if (!open) tip.style.display = 'none';
+  if (!open) { tip.style.display = 'none'; if (multiSell) setMultiSell(false); }
 }
 $('invClose').addEventListener('click', () => toggleInv(false));
 renderInv();
