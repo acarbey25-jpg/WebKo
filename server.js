@@ -900,11 +900,13 @@ const mobs = [];
 // Her haritada 8 ayrı spawn slotu: her yaratık türüne 2 slot, her slotta 6 mob.
 const MOBS_PER_SLOT = 6;
 const SLOTS_PER_SPECIES = 2;
+// Tüm slotlar oyuncu hareket sınırlarının (-50..50) içinde tutulur.
+// Eski ±66/±69 koordinatları oyuncuların erişemediği alanlarda kalıyordu.
 const MOB_ZONES = [
-  {x:-66,z:-34}, {x:-25,z:-69},
-  {x:25,z:-69},  {x:66,z:-34},
-  {x:66,z:34},   {x:25,z:69},
-  {x:-25,z:69},  {x:-66,z:34}
+  {x:-34,z:-30}, {x:-12,z:-38},
+  {x:12,z:-38},  {x:34,z:-30},
+  {x:36,z:0},    {x:30,z:24},
+  {x:-30,z:24},  {x:-36,z:0}
 ];
 const MAIN_SPECIES = [
   {kind:'worm', name:'Worm', min:1, max:5, count:2},
