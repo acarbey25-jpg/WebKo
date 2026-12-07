@@ -55,6 +55,8 @@
            display: flex; align-items: center; justify-content: center; font-size: 22px; }
   .islot .ph { font-size: 9px; color: #777; text-align: center; pointer-events: none; }
   .islot .ic { pointer-events: none; }
+  .islot .upg { position:absolute; left:2px; top:0; font-size:15px; line-height:15px; font-weight:bold; color:#3dff6a; text-shadow:0 0 5px #0f0, 0 1px 3px #000; pointer-events:none; animation: upgPulse 1.1s ease-in-out infinite; }
+  @keyframes upgPulse { 0%,100% { transform: translateY(0); opacity:.85; } 50% { transform: translateY(-2px); opacity:1; } }
   #eqStats { flex: 1; font-size: 12px; line-height: 1.75; }
   .dim { color: #999; }
   #authScreen { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,rgba(7,12,20,.96),rgba(18,28,38,.94)); color:#fff; }
@@ -2417,10 +2419,51 @@ function itemTip(it, kind) {
   if (it.type === 'mpPotion') h += `<div class="dim">Kullan: 3 tuşu · Mana yeniler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   if (it.type === 'upgradeScroll') h += `<div class="dim">Anvil'de silah ve zırh yükseltmek için kullanılır. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
   if (it.type === 'protectionCharm') h += `<div class="dim">Upgrade başarısız olursa itemin yanmasını önler. Miktar: x${Math.max(1,Number(it.qty)||1)}</div>`;
+  if (kind === 'bag') {
+    const u = upgradeDiff(it);
+    if (u) {
+      const parts = [['atk', 'Saldırı'], ['def', 'Savunma'], ['hp', 'Can'], ['mp', 'Mana']].filter(([k]) => u.d[k] !== 0)
+        .map(([k, l]) => `<span style="color:${u.d[k] > 0 ? '#3dff6a' : '#ff7a7a'}">${u.d[k] > 0 ? '+' : ''}${u.d[k]} ${l}</span>`);
+      h += `<div style="margin-top:4px;color:${u.better ? '#3dff6a' : '#aaa'}">${u.better ? '▲ Takılı eşyandan daha güçlü' : 'Takılı eşyadan güçlü değil'}</div>` + (parts.length ? `<div>Takılıya göre: ${parts.join(' · ')}</div>` : '');
+    }
+  }
   h += kind === 'bag'
     ? (['hpPotion','mpPotion'].includes(it.type) ? `<div class="dim" style="margin-top:4px">Kısayol: ${it.type === 'hpPotion' ? '2' : '3'} · Satmak için SELL alanına sürükle</div>` : `<div class="dim" style="margin-top:4px">Çift tık: tak · Satmak için SELL alanına sürükle</div>`) + `<div class="dim">Çantadaki itemin bonusları, itemi taktığında karakter statlarına eklenir.</div>`
     : kind === 'inspect' ? '' : `<div class="dim" style="margin-top:4px">Çift tık: çıkar</div>`;
   return h;
+}
+// ---- "Daha iyi eşya" göstergesi: çantadaki eşya takılıdan güçlüyse yeşil ▲ ----
+const UPG_CLASS_WEAPONS = { warrior: ['weapon', 'raptor'], archer: ['bow', 'crossbow'], priest: ['shield'], mage: ['staff'] };
+const UPG_ALL_WEAPONS = ['weapon', 'raptor', 'bow', 'crossbow', 'staff', 'shield'];
+const UPG_SLOTS = { weapon: ['weaponR', 'weaponL'], raptor: ['weaponR'], bow: ['weaponR'], crossbow: ['weaponR'], staff: ['weaponR'], shield: ['weaponL'],
+  head: ['head'], arms: ['arms'], chest: ['chest'], legs: ['legs'], feet: ['feet'], ring: ['ring1', 'ring2'], earring: ['earring1', 'earring2'], necklace: ['necklace'], belt: ['belt'] };
+const upStat = (base, plus) => { base = Number(base) || 0; plus = Math.max(0, Number(plus) || 0); return (!base || !plus) ? Math.round(base) : Math.round(base + Math.max(1, Math.round(base * 0.12)) * plus); };
+const itemStatsOf = (it) => it ? { atk: upStat(it.atk, it.plus), def: upStat(it.def, it.plus), hp: upStat(it.hp, it.plus), mp: upStat(it.mp, it.plus) } : { atk: 0, def: 0, hp: 0, mp: 0 };
+const statPower = (st) => st.atk * 4 + st.def * 3 + st.hp * 0.4 + st.mp * 0.3;
+// Yeni eşya hangi takılı eşyanın yerine geçer? Dönüş: { st: değişecek statların toplamı } ya da null (takılamaz)
+function replacedStats(it) {
+  const cls = myState && myState.classType;
+  if (!cls || !UPG_SLOTS[it.type]) return null;
+  if (UPG_ALL_WEAPONS.includes(it.type) && !(UPG_CLASS_WEAPONS[cls] || []).includes(it.type)) return null;
+  const eq = inv.equip || {};
+  if (it.type === 'raptor') {   // raptor iki eli de kaplar
+    const a = itemStatsOf(eq.weaponL), b = itemStatsOf(eq.weaponR);
+    return { atk: a.atk + b.atk, def: a.def + b.def, hp: a.hp + b.hp, mp: a.mp + b.mp };
+  }
+  if (it.type === 'weapon' && eq.weaponR && eq.weaponR.type === 'raptor') return null;
+  let best = null;   // iki slotlu türlerde en zayıf olanın yerine geçer
+  for (const sl of UPG_SLOTS[it.type]) {
+    const st = itemStatsOf(eq[sl]);
+    if (!best || statPower(st) < statPower(best)) best = st;
+  }
+  return best;
+}
+function upgradeDiff(it) {
+  if (!it || it.qty !== undefined && ['upgradeScroll','protectionCharm','hpPotion','mpPotion'].includes(it.type)) return null;
+  const old = replacedStats(it); if (!old) return null;
+  const nw = itemStatsOf(it);
+  const d = { atk: nw.atk - old.atk, def: nw.def - old.def, hp: nw.hp - old.hp, mp: nw.mp - old.mp };
+  return { d, better: statPower(nw) > statPower(old) };
 }
 const getItem = (kind, key) => (kind === 'bag' ? inv.bag[key] : inv.equip[key]);
 
@@ -2549,7 +2592,7 @@ function paintSlot(el, it, placeholder) {
 }
 function renderInv() {
   for (const k of Object.keys(eqEls)) paintSlot(eqEls[k], inv.equip[k], SLOT_LABEL[k]);
-  bagEls.forEach((el, i) => paintSlot(el, inv.bag[i], ''));
+  bagEls.forEach((el, i) => { paintSlot(el, inv.bag[i], ''); const u = inv.bag[i] && upgradeDiff(inv.bag[i]); if (u && u.better) el.insertAdjacentHTML('beforeend', '<span class="upg">▲</span>'); });
   if (bagEls.length) paintPicks();
   const b = inv.bonus || { atk: 0, def: 0, hp: 0, mp: 0 };
   const red = Math.round(100 - 3000 / (30 + b.def));
@@ -2914,7 +2957,9 @@ ws.onmessage = (ev) => {
       }
       if (p.id === myId) {
         const respawned = myState && myState.dead && !p.dead;
+        const clsChanged = !myState || myState.classType !== p.classType;
         myState = p;
+        if (clsChanged) renderInv();   // sınıf bilinince ▲ göstergeleri hesaplanır
         if (respawned) resendInput();   // basılı tuşlar yeniden doğunca çalışmaya devam etsin
       }
     }
