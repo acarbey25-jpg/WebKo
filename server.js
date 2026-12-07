@@ -913,6 +913,9 @@ const WINTER_SPECIES = [
   {kind:'spider', name:'Örümcek', min:25, max:30, count:3},
   {kind:'bat', name:'Yarasa', min:30, max:35, count:3},
 ];
+// Harita başına mob sayıları türlerin spawn slot toplamından hesaplanır.
+const MAIN_MOB_COUNT = MAIN_SPECIES.reduce((total, species) => total + species.count, 0);
+const WINTER_MOB_COUNT = WINTER_SPECIES.reduce((total, species) => total + species.count, 0);
 function initMob(m) {
   const local = m.local !== undefined ? m.local : m.id;
   const speciesList = m.map === 'winter' ? WINTER_SPECIES : MAIN_SPECIES;
@@ -1224,19 +1227,6 @@ function handleChat(p, m) {
   if (text[0] === '/') {
     const mt = text.match(/^\/(\S+)\s*(.*)$/);
     const cmd = mt ? mt[1].toLowerCase() : '', rest = mt ? mt[2] : '';
-    if (cmd === 'n') {
-      if (!p.isGM) return log(p, 'Bu duyuruyu yalnızca GM gönderebilir.', '#ff8888');
-      text = cleanChatText(rest);
-      if (!text) return log(p, 'Kullanım: /n Duyuru metni', '#ff8888');
-      const now = Date.now();
-      p.chatTimes = (p.chatTimes || []).filter(t => now - t < CHAT_BURST_MS);
-      if (p.chatTimes.length && now - p.chatTimes[p.chatTimes.length - 1] < CHAT_MIN_GAP_MS) return;
-      if (p.chatTimes.length >= CHAT_BURST) return log(p, 'Çok hızlı duyuru gönderiyorsun, biraz bekle.', '#ffb4a8');
-      p.chatTimes.push(now);
-      const notice = { t: 'chat', ch: 'notice', from: p.name, text };
-      for (const q of players.values()) if (q && !q.isBot) sendTo(q, notice);
-      return;
-    }
     if (cmd === 'p' || cmd === 'm' || cmd === 'g') { ch = cmd === 'p' ? 'party' : cmd === 'm' ? 'map' : 'all'; text = rest; }
     else if (cmd === 'w') {
       const wm = rest.match(/^(\S+)\s+(.+)$/);
