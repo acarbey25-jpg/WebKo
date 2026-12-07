@@ -58,12 +58,12 @@ const ARCHER_SKILL_MANA = 20;      // 1 tuşu: Güçlü Vuruş
 const CD = { 1: 2500, 2: 5000, 3: 5000, 4: 6000 };
 // 4. tuş: her sınıfın kendi özel yeteneği (Savaşçı: Hücum, Okçu: Geri Atılma, Rahip: Şifa)
 const SKILL4_CD = { warrior: 8000, archer: 7000, priest: 6000, mage: 9000 };
+const MAGE_NOVA_MANA = 32;
 const SKILL4_MANA = { warrior: 20, archer: 15, priest: 25, mage: MAGE_NOVA_MANA };
 const MAGE_RANGE = 15;                 // Büyücü ateş topu menzili
 const MAGE_NOVA_RANGE = 13;             // Nova hedef noktası azami menzili
 const MAGE_NOVA_RADIUS = 4.2;            // Nova alan yarıçapı
 const MAGE_SKILL_MANA = 18;
-const MAGE_NOVA_MANA = 32;
 const PRIEST_RANGE = 6.5;              // Rahip menzili (uzaktan büyü)
 const PRIEST_SKILL_MANA = 18;          // Rahip 1 tuşu: Kutsal Ok
 const PRIEST_HEAL_RANGE = 22;          // Şifa: bu mesafedeki party üyelerine ulaşır
@@ -1487,6 +1487,24 @@ wss.on('connection', (ws) => {
         const color = classType === 'archer' ? 0x477d4a : classType === 'priest' ? 0xe8dcc0 : classType === 'mage' ? 0x6e70d8 : 0x8b623f;
         const c = {id:crypto.randomUUID(),name,classType,color,data:null,createdAt:Date.now()}; a.characters.push(c); saveDatabase(true);
         return sendAuth(ws,'characters',{username:a.username,characters:a.characters.map(ch=>({id:ch.id,name:ch.name,classType:ch.classType,lvl:ch.data?.lvl || 1}))});
+      }
+      if (m.t === 'deleteCharacter' && ws.authAccount && !ws.playerId) {
+        const a = getAccount(ws.authAccount);
+        if (!a) return sendAuth(ws, 'login');
+        const characterId = String(m.characterId || '');
+        const index = a.characters.findIndex(ch => ch.id === characterId);
+        if (index < 0) return sendAuth(ws, 'error', { message: 'Silinecek karakter bulunamadı.' });
+        const isOnline = [...players.values()].some(p => p.accountId === a.id && p.characterId === characterId);
+        if (isOnline) return sendAuth(ws, 'error', { message: 'Bu karakter şu anda oyunda. Önce karakterle bağlantıyı kes.' });
+        const removed = a.characters[index];
+        a.characters.splice(index, 1);
+        saveDatabase(true);
+        console.log(`🗑️ Karakter silindi: ${removed.name} (${a.username})`);
+        return sendAuth(ws, 'characters', {
+          username: a.username,
+          message: `${removed.name} karakteri silindi.`,
+          characters: a.characters.map(ch => ({ id: ch.id, name: ch.name, classType: ch.classType, lvl: ch.data?.lvl || 1 }))
+        });
       }
       if (m.t === 'selectCharacter' && ws.authAccount && !ws.playerId) {
         const a = getAccount(ws.authAccount), c = getCharacter(a,String(m.characterId));
