@@ -525,6 +525,26 @@ function sellItem(p, idx) {
   sendInv(p);
 }
 
+// Toplu satış: seçilen çanta yuvaları tek seferde satılır. uid kontrolü yanlış eşyanın satılmasını önler.
+function sellMany(p, list) {
+  if (!Array.isArray(list)) return;
+  let total = 0, count = 0;
+  for (const entry of list.slice(0, BAG_SIZE)) {
+    const idx = Number(entry && entry.from);
+    const it = validIdx(idx) ? p.bag[idx] : null;
+    if (!it || it.uid !== entry.uid) continue;
+    const quantity = STACKABLE_TYPES.has(it.type) ? Math.max(1, Number(it.qty) || 1) : 1;
+    total += it.price * quantity;
+    p.bag[idx] = null;
+    count++;
+  }
+  if (!count) return;
+  p.coins += total;
+  syncPotionCounts(p);
+  log(p, `${count} eşya toplu satıldı: +${total} coin`, '#ffd966');
+  sendInv(p);
+}
+
 function makePotion(type) {
   const hp = type === 'hpPotion';
   return { uid: nextItemUid++, type, rarity: 0, lvl: 1, plus: 0, qty: 1,
@@ -1633,6 +1653,7 @@ wss.on('connection', (ws) => {
       else if (m.t === 'unequip') { unequipItem(p,String(m.slot)); persistPlayer(p); }
       else if (m.t === 'move') { moveItem(p,Number(m.from),Number(m.to)); persistPlayer(p); }
       else if (m.t === 'sell') { sellItem(p,Number(m.from)); persistPlayer(p); }
+      else if (m.t === 'sellMany') { sellMany(p,m.items); persistPlayer(p); }
       else if (m.t === 'skill' && !p.dead) useSkill(p,Number(m.n),Date.now(),m);
       else if (m.t === 'inspect') {
         const target = players.get(Number(m.id));
