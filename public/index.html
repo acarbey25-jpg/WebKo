@@ -156,6 +156,392 @@
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Cinzel:wght@700;900&display=swap">
 <link rel="stylesheet" href="/ui/theme.css">
+<style id="webko-hud-theme">
+  /* =========================================================
+     WEBKO - OBSIDIAN & GOLD MMORPG HUD THEME
+     ========================================================= */
+  :root {
+    --bg-panel: rgba(11, 14, 20, 0.88);
+    --bg-slot: rgba(18, 22, 30, 0.92);
+    --border-gold: #9e7f42;
+    --border-gold-bright: #e6c278;
+    --border-dim: #363f4d;
+    --text-main: #f0ece1;
+    --text-muted: #98a2b3;
+    --hp-grad: linear-gradient(90deg, #7a1212, #d93636);
+    --mp-grad: linear-gradient(90deg, #10387a, #2c7be5);
+    --xp-grad: linear-gradient(90deg, #8a6418, #f2be49);
+    --shadow-hud: 0 8px 24px rgba(0, 0, 0, 0.75);
+  }
+
+  #stats, #targetBox, #playerTargetBox, #partyPanel, #chatBox, #log, #minimapBox, #inv, #inspectCard {
+    background: var(--bg-panel) !important;
+    border: 1.5px solid var(--border-gold) !important;
+    box-shadow: var(--shadow-hud), inset 0 0 12px rgba(0, 0, 0, 0.65) !important;
+    backdrop-filter: blur(4px);
+    color: var(--text-main);
+    font-family: 'Alegreya Sans', sans-serif;
+  }
+
+  /* 1. SOL ÜST: KARAKTER PORTRE & HP/MP BAR */
+  #stats {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    width: 270px !important;
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 25;
+  }
+  #pfPortrait {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    border: 2px solid var(--border-gold-bright);
+    border-radius: 50%;
+    background: radial-gradient(circle, #2a241b, #0c0e12);
+    box-shadow: 0 0 10px rgba(230, 194, 120, 0.3);
+  }
+  #pfIcon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 50%;
+  }
+  #pfLvl {
+    position: absolute;
+    bottom: -4px;
+    right: -4px;
+    background: #141820;
+    border: 1.5px solid var(--border-gold-bright);
+    color: var(--border-gold-bright);
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 10px;
+  }
+  #pfBody { flex: 1; min-width: 0; }
+  #pfName {
+    font-family: 'Cinzel', serif;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--border-gold-bright);
+    line-height: 1.1;
+  }
+  #pfSub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Genel Bar Sistemi (.gbar) */
+  .gbar {
+    position: relative;
+    height: 14px;
+    background: #0a0c10;
+    border: 1px solid #2b323d;
+    border-radius: 3px;
+    margin-bottom: 4px;
+    overflow: hidden;
+  }
+  .gbar i {
+    position: absolute;
+    inset: 0;
+    transform-origin: left center;
+    transition: transform 0.15s ease-out;
+  }
+  .gbar.hp i { background: var(--hp-grad); }
+  .gbar.mp i { background: var(--mp-grad); }
+  .gbar.xp i { background: var(--xp-grad); }
+  .gbar span {
+    position: relative;
+    z-index: 2;
+    display: block;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 13px;
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+  }
+
+  /* 2. ÜST ORTA: HEDEF (MOB / BOSS) BARI */
+  #targetBox {
+    top: 12px !important;
+    min-width: 240px;
+    padding: 6px 14px !important;
+    border-radius: 8px !important;
+    z-index: 25;
+  }
+  #targetBox b {
+    display: block;
+    font-family: 'Cinzel', serif;
+    font-size: 13px;
+    color: #ff9c8a;
+    margin-bottom: 4px;
+  }
+
+  /* 3. ALT ORTA: SKILL BAR & EXP BAR */
+  #skillbar {
+    bottom: 28px !important;
+    background: var(--bg-panel);
+    border: 1.5px solid var(--border-gold);
+    border-radius: 10px;
+    padding: 6px 8px;
+    gap: 6px !important;
+    box-shadow: var(--shadow-hud);
+    z-index: 26;
+  }
+  #skillbar .sep {
+    width: 1px;
+    background: var(--border-gold);
+    opacity: 0.4;
+    margin: 4px 2px;
+  }
+  .slot {
+    width: 46px !important;
+    height: 46px !important;
+    background: var(--bg-slot) !important;
+    border: 1.5px solid #4e5869 !important;
+    border-radius: 6px !important;
+    transition: border-color 0.12s, transform 0.1s;
+  }
+  .slot:hover {
+    border-color: var(--border-gold-bright) !important;
+    transform: translateY(-2px);
+  }
+  .slot img {
+    width: 78%;
+    height: 78%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .slot .key {
+    font-size: 10px !important;
+    color: var(--border-gold-bright) !important;
+    background: rgba(0, 0, 0, 0.7);
+    padding: 0 3px;
+    border-radius: 3px;
+  }
+  .slot .sub {
+    font-size: 10px !important;
+    color: #d0d7de !important;
+  }
+
+  /* En Altta Sabit EXP Çubuğu */
+  #xpBar {
+    position: fixed;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(640px, 92vw);
+    z-index: 26;
+  }
+  #xpBar .gbar {
+    height: 15px;
+    border-color: var(--border-gold);
+    margin: 0;
+  }
+
+  /* 4. SOL ALT: CHAT & LOG PENCERELERİ */
+  #chatBox, #log {
+    height: 175px !important;
+    border-radius: 8px !important;
+  }
+  #chatBar {
+    border-top: 1px solid rgba(158, 127, 66, 0.35);
+  }
+  #chatChBtn {
+    background: #231e16 !important;
+    border-color: var(--border-gold) !important;
+    font-weight: 700;
+  }
+
+  /* 5. ENVANTER PENCERESİ */
+  #inv {
+    width: 312px !important;
+    border-radius: 10px !important;
+    padding: 12px !important;
+  }
+  .inv-head {
+    border-bottom: 1px solid rgba(158, 127, 66, 0.4);
+    padding-bottom: 6px;
+    font-family: 'Cinzel', serif;
+    color: var(--border-gold-bright);
+  }
+  .islot {
+    background: #12151c !important;
+    border: 1.5px solid #3c4554 !important;
+    border-radius: 6px !important;
+  }
+  .islot img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .islot .n {
+    position: absolute;
+    bottom: 1px;
+    right: 3px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #ffe08a;
+    text-shadow: 0 1px 2px #000;
+  }
+
+  /* 6. PARTY PANELİ & DAVET POPUP */
+  #partyPanel {
+    top: 78px !important;
+    right: 12px !important;
+    width: 210px !important;
+    border-radius: 8px !important;
+    padding: 8px !important;
+  }
+  #partyPanel .pp-head {
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    color: var(--border-gold-bright) !important;
+    border-bottom: 1px solid rgba(158, 127, 66, 0.35);
+    padding-bottom: 4px;
+    margin-bottom: 6px !important;
+  }
+  #partyLeaveBtn {
+    background: linear-gradient(180deg, #5c2222, #381212) !important;
+    border: 1px solid #a84444 !important;
+    border-radius: 4px !important;
+    font-weight: 700;
+  }
+  .pm {
+    border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+    padding: 5px 0 !important;
+  }
+  .pm .mini {
+    height: 5px !important;
+    background: #090b0e !important;
+    border: 1px solid #262c36;
+    border-radius: 2px !important;
+  }
+  #partyInvitePopup {
+    background: var(--bg-panel) !important;
+    border: 2px solid var(--border-gold-bright) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85) !important;
+  }
+
+  /* 7. SAĞ ALT: MİNİ HARİTA */
+  #minimapBox {
+    right: 12px !important;
+    bottom: 12px !important;
+    border-radius: 10px !important;
+    border: 1.5px solid var(--border-gold) !important;
+  }
+  #minimapHead {
+    background: linear-gradient(180deg, rgba(28, 33, 44, 0.95), rgba(14, 17, 24, 0.95)) !important;
+    border-bottom: 1px solid rgba(158, 127, 66, 0.4);
+    padding: 4px 6px !important;
+  }
+  #minimapTitle {
+    font-family: 'Cinzel', serif;
+    font-weight: 700;
+    color: var(--border-gold-bright) !important;
+  }
+  #minimapHome, #minimapToggle {
+    background: #1b202b !important;
+    border-color: var(--border-gold) !important;
+    color: var(--border-gold-bright) !important;
+  }
+
+  /* 8. MODALLAR: ANVIL, SUNDRIEST, TELEPORT, INSPECT, AUTH */
+  .upgrade-card, .shop-card, #portalPanel, #inspectCard, .sell-card, .auth-card {
+    background: linear-gradient(160deg, rgba(20, 24, 33, 0.97), rgba(10, 12, 17, 0.98)) !important;
+    border: 1.5px solid var(--border-gold) !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9), inset 0 0 20px rgba(158, 127, 66, 0.08) !important;
+    border-radius: 12px !important;
+  }
+  .upgrade-card h2, .shop-head h2, #portalPanel h3, #inspectHead h3, .auth-card h2 {
+    font-family: 'Cinzel', serif !important;
+    color: var(--border-gold-bright) !important;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  }
+  .upgrade-card button, .shop-row button, .shop-close, .sell-actions button,
+  .auth-card button, #gmSend, #playerInspectBtn, #playerPartyBtn {
+    background: linear-gradient(180deg, #4a3a1e, #2b2110) !important;
+    border: 1px solid var(--border-gold-bright) !important;
+    color: #fff5dc !important;
+    font-family: 'Alegreya Sans', sans-serif;
+    font-weight: 700;
+    border-radius: 6px !important;
+    transition: filter 0.15s, transform 0.1s;
+  }
+  .upgrade-card button:hover:not(:disabled), .shop-row button:hover:not(:disabled),
+  .auth-card button:hover, #gmSend:hover {
+    filter: brightness(1.2);
+  }
+  #upgradeClose, #portalClose, #sellCancel, .auth-card button.secondary {
+    background: linear-gradient(180deg, #2a313d, #191e26) !important;
+    border-color: #5b6678 !important;
+    color: #cfd6e0 !important;
+  }
+  .upgrade-card select, .auth-card input, .auth-card select, #gmCommand, #chatInput {
+    background: #090b10 !important;
+    border: 1px solid #454f5e !important;
+    color: var(--text-main) !important;
+    border-radius: 6px !important;
+  }
+  .upgrade-card select:focus, .auth-card input:focus, #chatInput:focus {
+    border-color: var(--border-gold-bright) !important;
+  }
+  .portal-dest {
+    background: rgba(18, 25, 34, 0.9) !important;
+    border: 1px solid #48637a !important;
+    border-radius: 8px !important;
+    transition: all 0.15s;
+  }
+  .portal-dest:hover, .portal-dest.sel {
+    border-color: var(--border-gold-bright) !important;
+    background: rgba(46, 39, 25, 0.85) !important;
+    box-shadow: 0 0 14px rgba(230, 194, 120, 0.25) !important;
+  }
+
+  /* 9. TOOLTIP & YARDIMCI BUTONLAR */
+  #tooltip {
+    background: rgba(9, 11, 16, 0.97) !important;
+    border: 1.5px solid var(--border-gold) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.9) !important;
+    padding: 10px 12px !important;
+  }
+  #tooltip .tt-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+  }
+  #tooltip .tt-head img {
+    width: 36px;
+    height: 36px;
+    border: 1.5px solid;
+    border-radius: 6px;
+    background: #141820;
+  }
+  #layoutBtn, #settingsBtn, #fpsToggle {
+    background: var(--bg-panel) !important;
+    border: 1px solid var(--border-gold) !important;
+    color: var(--border-gold-bright) !important;
+    border-radius: 6px !important;
+  }
+</style>
 </head>
 <body>
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
