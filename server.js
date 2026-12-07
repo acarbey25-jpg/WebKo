@@ -61,9 +61,10 @@ const SKILL4_CD = { warrior: 8000, archer: 7000, priest: 6000, mage: 9000 };
 const MAGE_NOVA_MANA = 32;
 const SKILL4_MANA = { warrior: 20, archer: 15, priest: 25, mage: MAGE_NOVA_MANA };
 const MAGE_RANGE = 15;                 // Büyücü ateş topu menzili
-const MAGE_NOVA_RANGE = 13;             // Nova hedef noktası azami menzili
+const MAGE_NOVA_RANGE = 7;              // Nova hedef noktası azami menzili
 const MAGE_NOVA_RADIUS = 4.2;            // Nova alan yarıçapı
 const MAGE_SKILL_MANA = 18;
+const MAGE_BASIC_RANGE = 10;           // Büyücü düz vuruş menzili (asadan ışık)
 const PRIEST_RANGE = 6.5;              // Rahip menzili (uzaktan büyü)
 const PRIEST_SKILL_MANA = 18;          // Rahip 1 tuşu: Kutsal Ok
 const PRIEST_HEAL_RANGE = 22;          // Şifa: bu mesafedeki party üyelerine ulaşır
@@ -71,7 +72,7 @@ const PRIEST_HEAL_RATIO = 0.20;        // Şifa: hedefin max canının %20'si
 const CHARGE_RANGE = 14, CHARGE_SPEED = 28, CHARGE_MAX_MS = 900, CHARGE_MULT = 2.2;   // Savaşçı Hücum
 const KNOCK_SPEED = 20, KNOCK_MS = 300;                                               // moba savurma
 const BACKSTEP_MS = 450, BACKSTEP_BOOST = 18;                                         // Okçu geri atılma (~8 birim)
-const rangeOf = (p) => p.classType === 'archer' ? ARCHER_RANGE : p.classType === 'priest' ? PRIEST_RANGE : ATTACK_RANGE;
+const rangeOf = (p) => p.classType === 'archer' ? ARCHER_RANGE : p.classType === 'priest' ? PRIEST_RANGE : p.classType === 'mage' ? MAGE_BASIC_RANGE : ATTACK_RANGE;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const randInt = (a, b) => Math.floor(rand(a, b + 1));
@@ -1633,7 +1634,7 @@ setInterval(() => {
         if (p.classType === 'archer' && p.arrows <= 0) { log(p,'Okun kalmadı.'); p.targetId = null; continue; }
         if (p.classType === 'archer') p.arrows--;
         m.hp -= dmg;
-        hits.push({ key: 'm' + m.id, text: String(dmg), kind: 'hit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'arrow' : p.classType === 'priest' ? 'holyBolt' : null });
+        hits.push({ key: 'm' + m.id, text: String(dmg), kind: 'hit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'arrow' : (p.classType === 'priest' || p.classType === 'mage') ? 'holyBolt' : null });
         if (m.hp <= 0) killMob(m, p, now);
       }
     }
