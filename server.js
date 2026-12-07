@@ -37,6 +37,47 @@ const MAPS = {
   winter: { id:'winter', name:'2. Harita · Kış Toprakları', safeX:0, safeZ:38, safeR:8,  portal:{x:0,z:33.5}, arrive:{x:0,z:37} },
 };
 const PORTAL_USE_RANGE = 6;
+// Kasabadaki ev ve çeşme (public/game/world.js ile aynı): oyuncular içinden geçemez.
+const OBSTACLES = [{x:-16,z:37,r:2.6},{x:17,z:41,r:2.6},{x:-14,z:47,r:2.6},{x:14,z:48,r:2.6},{x:0,z:45,r:1.9}];
+function collide(p) {
+  if (p.map !== 'main') return;
+  for (const o of OBSTACLES) {
+    const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+    if (d < o.r) { const k = o.r / (d || 1); p.x = o.x + (d ? dx : 1) * k; p.z = o.z + dz * k; }
+  }
+}
+
+// ---------- Görev zinciri ----------
+const QUESTS = [
+  { title:'Toprağın Altı',  kind:'worm',   target:'Worm',    map:'main',   need:6,  exp:180,  coins:150,  reward:'hpPotion', qty:10 },
+  { title:'Goblin Baskını', kind:'goblin', target:'Goblin',  map:'main',   need:8,  exp:600,  coins:500,  reward:'upgradeScroll', qty:1 },
+  { title:'Aç Sürü',        kind:'dog',    target:'Köpek',   map:'main',   need:8,  exp:1100, coins:900,  reward:'mpPotion', qty:20 },
+  { title:'Kara Kanatlar',  kind:'crow',   target:'Karga',   map:'main',   need:10, exp:2000, coins:1500, reward:'protectionCharm', qty:1 },
+  { title:'Buzda Sürünen',  kind:'snake',  target:'Yılan',   map:'winter', need:10, exp:2400, coins:2000, reward:'upgradeScroll', qty:2 },
+  { title:'Mağaranın Efendisi', kind:'bear', target:'Ayı',   map:'winter', need:10, exp:3200, coins:2600, reward:'hpPotion', qty:40 },
+  { title:'Ağ Örenler',     kind:'spider', target:'Örümcek', map:'winter', need:12, exp:4500, coins:3500, reward:'upgradeScroll', qty:3 },
+  { title:'Gece Çığlığı',   kind:'bat',    target:'Yarasa',  map:'winter', need:12, exp:6000, coins:4500, reward:'protectionCharm', qty:2 },
+  { title:'Kadim Muhafız',  kind:'boss',   target:'Boss',    map:'winter', need:1,  exp:5000, coins:6000, reward:'protectionCharm', qty:3 },
+];
+// Zincir bitince baştan başlar; her turda ödüller artar.
+const questOf = (p) => { const q = QUESTS[p.quest.i % QUESTS.length], round = Math.floor(p.quest.i / QUESTS.length) + 1; return { ...q, exp: q.exp * round, coins: q.coins * round }; };
+function sendQuest(p, done) {
+  const q = questOf(p);
+  sendTo(p, { t:'quest', title:q.title, kind:q.kind, target:q.target, map:q.map, n:p.quest.n, need:q.need, exp:q.exp, coins:q.coins, done });
+}
+function questKill(p, mob) {
+  if (p.isBot || !p.quest) return;
+  const q = questOf(p);
+  if (q.kind !== mob.kind) return;
+  if (++p.quest.n < q.need) return sendQuest(p);
+  p.quest = { i: p.quest.i + 1, n: 0 };
+  p.coins += q.coins;
+  gainExp(p, q.exp);
+  const item = q.reward === 'hpPotion' || q.reward === 'mpPotion' ? makePotion(q.reward) : makeUpgradeSupply(q.reward);
+  item.qty = q.qty;
+  giveItem(p, item);
+  sendQuest(p, `${q.title}: +${q.exp} EXP, +${q.coins} altın, ${q.qty} × ${item.name}`);
+}
 const inSafe = (mapId, x, z) => { const M = MAPS[mapId] || MAPS.main; return Math.hypot(x - M.safeX, z - M.safeZ) <= M.safeR; };
 function pushOutSafe(mapId, x, z) {
   const M = MAPS[mapId] || MAPS.main;
@@ -443,11 +484,11 @@ function equipItem(p, idx, slotHint) {
 
   // Raptor takılıyken normal tek/çift el silahına geçilirse Raptor çantaya alınır.
   const raptorSlot = ['weaponL','weaponR'].find(s => p.equip[s]?.type === 'raptor');
+  let old = p.equip[slot] || null;
   if (it.type === 'weapon' && raptorSlot) {
-    p.bag[idx] = p.equip[raptorSlot];
+    old = p.equip[raptorSlot];
     p.equip[raptorSlot] = null;
   }
-  const old = p.equip[slot] || null;
   // Item tek bir yerde bulunmalı: önce çanta yuvasını boşalt, eski ekipmanı
   // varsa aynı yuvaya geri koy. `p.bag[idx]` değerini korumak item dupe açığıydı.
   p.equip[slot] = it;
@@ -711,9 +752,12 @@ async function initStorage() {
     storageReady = true;
   }
 }
+let fileTimer = null;
 function saveDatabase(immediate = false) {
   if (!storageReady) return;
   if (pgPool) { if (immediate) flushPg(); else schedulePgFlush(); return; }
+  if (!immediate) { if (!fileTimer) fileTimer = setTimeout(() => saveDatabase(true), 3000); return; }
+  clearTimeout(fileTimer); fileTimer = null;
   const tmp = DATA_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(database, null, 2));
   // En fazla 5 dakikada bir, bir önceki sağlam sürümü .bak olarak sakla.
@@ -724,7 +768,7 @@ function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
 function verifyPassword(password, account) { const h = crypto.scryptSync(password, account.salt, 64); const old = Buffer.from(account.passwordHash, 'hex'); return old.length === h.length && crypto.timingSafeEqual(h, old); }
 function getAccount(id) { return database.accounts.find(a => a.id === id); }
 function getCharacter(account, id) { return account && account.characters.find(c => c.id === id); }
-function persistPlayer(p, write = true) { if (!p || !p.accountId || !p.characterId) return; const a = getAccount(p.accountId), c = getCharacter(a, p.characterId); if (!c) return; c.data = { map:p.map, name:p.name, classType:p.classType, color:p.color, x:p.x, z:p.z, lvl:p.lvl, exp:p.exp, coins:p.coins, hp:p.hp, mana:p.mana, pots:{hp:0,mp:0}, bag:p.bag, equip:p.equip, arrows:p.arrows }; c.updatedAt = Date.now(); if (write) saveDatabase(); }
+function persistPlayer(p, write = true) { if (!p || !p.accountId || !p.characterId) return; const a = getAccount(p.accountId), c = getCharacter(a, p.characterId); if (!c) return; c.data = { map:p.map, name:p.name, classType:p.classType, color:p.color, x:p.x, z:p.z, lvl:p.lvl, exp:p.exp, coins:p.coins, hp:p.hp, mana:p.mana, pots:{hp:0,mp:0}, bag:p.bag, equip:p.equip, arrows:p.arrows, quest:p.quest }; c.updatedAt = Date.now(); if (write) saveDatabase(); }
 const MIME = { '.json': 'application/json; charset=utf-8', '.glb': 'model/gltf-binary', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -902,11 +946,13 @@ const MOBS_PER_SLOT = 6;
 const SLOTS_PER_SPECIES = 2;
 // Tüm slotlar oyuncu hareket sınırlarının (-50..50) içinde tutulur.
 // Eski ±66/±69 koordinatları oyuncuların erişemediği alanlarda kalıyordu.
+// Sıra türlerle eşleşir: düşük seviyeler kasabaya yakın, yüksek seviyeler uzakta.
+// public/game/world.js içindeki ZONES ile aynı olmalı.
 const MOB_ZONES = [
+  {x:-30,z:24},  {x:30,z:24},
+  {x:-36,z:0},   {x:36,z:0},
   {x:-34,z:-30}, {x:-12,z:-38},
-  {x:12,z:-38},  {x:34,z:-30},
-  {x:36,z:0},    {x:30,z:24},
-  {x:-30,z:24},  {x:-36,z:0}
+  {x:12,z:-38},  {x:34,z:-30}
 ];
 const MAIN_SPECIES = [
   {kind:'worm', name:'Worm', min:1, max:5, count:2},
@@ -1002,6 +1048,8 @@ function selectNearestMob(p, cycle) {
 
 function killMob(m, killer, now) {
   m.alive = false;
+  m.aggroId = null; m.returning = false; m.kbUntil = 0; m.stunUntil = 0;
+  for (const q of (partyShareList(killer, m)?.list || [killer])) questKill(q, m);
   m.respawnAt = now + (m.kind === 'boss' ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS);
   if (m.kind === 'boss') {
     m.skill = null;
@@ -1048,7 +1096,7 @@ function killMob(m, killer, now) {
 function killPlayer(p, now) {
   p.dead = true;
   p.respawnAt = now + PLAYER_RESPAWN_MS;
-  p.dx = 0; p.dz = 0; p.targetId = null; p.chase = false; p.charge = null;
+  p.dx = 0; p.dz = 0; p.targetId = null; p.chase = false; p.charge = null; p.dest = null;
   log(p, 'Öldün! Birazdan başlangıç noktasında doğacaksın.');
 }
 
@@ -1056,7 +1104,7 @@ function useSkill(p, n, now, request = {}) {
   if (!CD[n] || now < p.cd[n]) return;
   if (n === 1) {
     const m = p.targetId !== null ? mobs[p.targetId] : null;
-    if (!m || !m.alive) return log(p, 'Önce bir hedef seç.');
+    if (!m || !m.alive || m.map !== p.map) return log(p, 'Önce bir hedef seç.');
     const range = p.classType === 'mage' ? MAGE_RANGE : rangeOf(p);
     if (dist(p, m) > range) return log(p, 'Hedef menzil dışında.');
     const manaCost = p.classType === 'archer' ? ARCHER_SKILL_MANA : p.classType === 'priest' ? PRIEST_SKILL_MANA : p.classType === 'mage' ? MAGE_SKILL_MANA : SKILL1_MANA;
@@ -1166,7 +1214,7 @@ function useClassSkill(p, now, request = {}) {
   if (dist(p, target) > CHARGE_RANGE) { log(p, 'Hedef çok uzak.'); return false; }
   p.mana -= manaCost; p.cd[4] = now + SKILL4_CD.warrior;
   p.charge = { mobId: target.id, until: now + CHARGE_MAX_MS };
-  p.dashUntil = 0; p.chase = false; p.dx = 0; p.dz = 0;
+  p.dashUntil = 0; p.chase = false; p.dx = 0; p.dz = 0; p.dest = null;
   return true;
 }
 function chargeImpact(p, m, ux, uz, now) {
@@ -1287,7 +1335,7 @@ function teleportPlayer(p, destId) {
   if (!dest || destId === p.map) return;
   if (!nearPortal(p)) return log(p, 'Teleport kapısına yaklaşmalısın.', '#ff8888');
   p.map = destId; p.x = dest.arrive.x; p.z = dest.arrive.z;
-  p.targetId = null; p.dashUntil = 0; p.rollUntil = 0;
+  p.targetId = null; p.chase = false; p.charge = null; p.dest = null; p.dashUntil = 0; p.rollUntil = 0;
   log(p, `✦ ${dest.name} haritasına ışınlandın.`, '#9fdcff');
   persistPlayer(p);
 }
@@ -1307,7 +1355,7 @@ function homeTeleport(p) {
   if (p.map === 'main' && Math.hypot(p.x - TOWN_X, p.z - TOWN_Z) < 3) return log(p, 'Zaten başlangıç noktasındasın.', '#ffb4a8');
   sendTpFx(p.map, { kind: 'out', id: p.id, x: p.x, z: p.z });   // çıkış efekti (eski konumda)
   p.map = 'main'; p.x = TOWN_X; p.z = TOWN_Z;
-  p.dx = 0; p.dz = 0; p.chase = false; p.charge = null; p.targetId = null; p.dashUntil = 0; p.rollUntil = 0;
+  p.dx = 0; p.dz = 0; p.chase = false; p.charge = null; p.targetId = null; p.dest = null; p.dashUntil = 0; p.rollUntil = 0;
   p.homeTpReadyAt = now + HOME_TP_COOLDOWN_MS;
   sendTpFx('main', { kind: 'in', id: p.id, x: p.x, z: p.z });    // varış efekti (yeni konumda)
   log(p, '✦ Başlangıç noktasına ışınlandın.', '#9fdcff');
@@ -1328,12 +1376,13 @@ function makePlayer(ws, account, character) {
     dead:false, respawnAt:0, targetId:null, lastAttack:0,
     mana:d.mana ?? maxManaFor(d.lvl || 1), maxMana:maxManaFor(d.lvl || 1),
     pots:d.pots || {hp:5,mp:5}, arrows:d.arrows ?? 100, cd:{1:0,2:0,3:0,4:0},
-    bag:Array.isArray(d.bag)?d.bag:Array(BAG_SIZE).fill(null), equip:d.equip || {}, bonus:{atk:0,def:0,hp:0,mp:0}
+    bag:Array.isArray(d.bag)?d.bag:Array(BAG_SIZE).fill(null), equip:d.equip || {}, bonus:{atk:0,def:0,hp:0,mp:0},
+    quest:{ i: Math.max(0, Number(d.quest?.i) || 0), n: Math.max(0, Number(d.quest?.n) || 0) }, dest:null
   };
   // Eski item kayıtlarını mob/karakter seviyesinden bağımsız rarity statlarına dönüştür.
   for (let i = 0; i < p.bag.length; i++) if (p.bag[i]) normalizeItemForRarity(p.bag[i]);
   for (const slot of ALL_SLOTS) { if (!(slot in p.equip)) p.equip[slot] = null; if (p.equip[slot]) normalizeItemForRarity(p.equip[slot]); }
-  if (p.classType === 'priest' && p.equip.weaponR?.type === 'staff') { const old = p.equip.weaponR; p.equip.weaponR = null; if (!p.equip.weaponL) p.equip.weaponL = { ...old, type:'shield', name:'Rahip Kalkanı', atk:0, def:Math.max(4,old.def||0), hp:Math.max(8,old.hp||0), mp:0 }; else p.bag[p.bag.indexOf(null)] = old; }
+  if (p.classType === 'priest' && p.equip.weaponR?.type === 'staff') { const old = p.equip.weaponR; p.equip.weaponR = null; if (!p.equip.weaponL) p.equip.weaponL = { ...old, type:'shield', name:'Rahip Kalkanı', atk:0, def:Math.max(4,old.def||0), hp:Math.max(8,old.hp||0), mp:0 }; else if (p.bag.includes(null)) p.bag[p.bag.indexOf(null)] = old; else p.equip.weaponR = old; }
   if (p.classType === 'mage' && p.equip.weaponL?.type === 'shield') { const old = p.equip.weaponL; p.equip.weaponL = null; const free = p.bag.indexOf(null); if (free >= 0) p.bag[free] = old; }
   // Eski kayıtlarla uyumluluk: qty alanı olmayan stack malzemeler x1 kabul edilir.
   for (const it of p.bag) if (it && STACKABLE_TYPES.has(it.type)) it.qty = Math.min(MAX_STACK_SIZE, Math.max(1, Number(it.qty) || 1));
@@ -1352,7 +1401,7 @@ function makePlayer(ws, account, character) {
   recalc(p); p.hp = Math.min(p.hp,p.maxHp); p.mana = Math.min(p.mana,p.maxMana);
   players.set(id,p);
   ws.send(JSON.stringify({t:'welcome',id,name:p.name,classType:p.classType,gm:!!p.isGM}));
-  sendInv(p); sendTo(p,{t:'ammo',arrows:p.arrows});
+  sendInv(p); sendTo(p,{t:'ammo',arrows:p.arrows}); sendQuest(p);
   return p;
 }
 // ---------- Yapay zekâ farm botu ----------
@@ -1536,6 +1585,11 @@ wss.on('connection', (ws) => {
       if (m.t === 'selectCharacter' && ws.authAccount && !ws.playerId) {
         const a = getAccount(ws.authAccount), c = getCharacter(a,String(m.characterId));
         if (!c) return sendAuth(ws,'error',{message:'Karakter bulunamadı.'});
+        for (const [id, other] of players) {
+          if (other.characterId !== c.id) continue;
+          partyRemove(other); partyInvites.delete(id); persistPlayer(other); players.delete(id);
+          other.ws.playerId = null; other.ws.close();
+        }
         const p = makePlayer(ws,a,c); ws.playerId = p.id; return;
       }
       const p = ws.playerId ? players.get(ws.playerId) : null;
@@ -1560,7 +1614,10 @@ wss.on('connection', (ws) => {
         upgradeItem(p, Number(m.itemIndex), Number(m.scrollIndex), m.charmIndex === null || m.charmIndex === undefined ? null : Number(m.charmIndex));
       } else if (m.t === 'input' && !p.dead) {
         let dx = Number(m.dx) || 0, dz = Number(m.dz) || 0; const len = Math.hypot(dx,dz);
-        if (len > 0) { dx /= len; dz /= len; p.faceDx = dx; p.faceDz = dz; } p.dx = dx; p.dz = dz;
+        if (len > 0) { dx /= len; dz /= len; p.faceDx = dx; p.faceDz = dz; p.dest = null; } p.dx = dx; p.dz = dz;
+      } else if (m.t === 'moveTo' && !p.dead) {
+        const x = Number(m.x), z = Number(m.z);
+        if (Number.isFinite(x) && Number.isFinite(z)) { p.dest = { x: clamp(x, -MAP_HALF, MAP_HALF), z: clamp(z, -MAP_HALF, MAP_HALF) }; p.chase = false; }
       } else if (m.t === 'dash' && !p.dead) {
         const now = Date.now();
         if (now >= p.dashReadyAt && now >= p.dashUntil && now >= p.rollUntil) {
@@ -1571,7 +1628,7 @@ wss.on('connection', (ws) => {
           p.dashDx = ndx; p.dashDz = ndz; p.dashStart = now; p.dashUntil = now + DASH_DURATION_MS; p.dashDur = DASH_DURATION_MS; p.dashBoost = 10;
           p.dashReadyAt = now + DASH_COOLDOWN_MS;
         }
-      } else if (m.t === 'name') { p.name = String(m.name).slice(0,16) || p.name; }
+      }
       else if (m.t === 'equip') { equipItem(p,Number(m.from),m.slot?String(m.slot):null); persistPlayer(p); }
       else if (m.t === 'unequip') { unequipItem(p,String(m.slot)); persistPlayer(p); }
       else if (m.t === 'move') { moveItem(p,Number(m.from),Number(m.to)); persistPlayer(p); }
@@ -1593,7 +1650,7 @@ wss.on('connection', (ws) => {
       else if (m.t === 'chase' && !p.dead) {
         let mob = p.targetId !== null ? mobs[p.targetId] : null;
         if (!mob || !mob.alive || mob.map !== p.map) mob = selectNearestMob(p, false);
-        p.chase = !!mob;
+        p.chase = !!mob; if (mob) p.dest = null;
       }
       else if (m.t === 'target') { const mob=mobs[m.id]; p.targetId=(mob&&mob.alive&&!p.dead&&mob.map===p.map)?mob.id:null; }
     } catch (e) { console.error('WS mesaj hatası:',e.message); }
@@ -1617,7 +1674,16 @@ setInterval(() => {
       continue;
     }
     p.mana = Math.min(p.maxMana, p.mana + 1.5 * dt);
+    // 5 saniye hasar almayan oyuncunun canı yavaşça dolar.
+    if (p.hp < (p.prevHp ?? p.hp)) p.hurtAt = now;
+    if (!p.isBot && p.hp < p.maxHp && now - (p.hurtAt || 0) > 5000) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.03 * dt);
+    p.prevHp = p.hp;
     let moveDx = p.dx, moveDz = p.dz, moveSpeed = SPEED;
+    if (p.dest && !p.dx && !p.dz && !p.chase) {
+      const ddx = p.dest.x - p.x, ddz = p.dest.z - p.z, d = Math.hypot(ddx, ddz);
+      if (d < 0.15) p.dest = null;
+      else { moveDx = ddx / d; moveDz = ddz / d; p.faceDx = moveDx; p.faceDz = moveDz; moveSpeed = Math.min(SPEED, d / dt); }
+    }
     if (p.chase) {   // R: hedefe koş (düz vuruş aşağıdaki oto-saldırıyla otomatik gelir)
       const cm = p.targetId !== null ? mobs[p.targetId] : null;
       if (!cm || !cm.alive || cm.map !== p.map || p.dx || p.dz) p.chase = false;   // hedef öldü / elle hareket edildi
@@ -1647,6 +1713,7 @@ setInterval(() => {
     }
     p.x = clamp(p.x + moveDx * moveSpeed * dt, -MAP_HALF, MAP_HALF);
     p.z = clamp(p.z + moveDz * moveSpeed * dt, -MAP_HALF, MAP_HALF);
+    collide(p);
 
     // Otomatik saldırı (KO'daki gibi hedef seç, menzildeysen vurur)
     if (p.targetId !== null) {
@@ -1664,6 +1731,11 @@ setInterval(() => {
     }
   }
 
+  for (const h of hits) {
+    if (h.key[0] !== 'm' || !h.by || h.by[0] !== 'p') continue;
+    const m = mobs[Number(h.key.slice(1))];
+    if (m && m.alive) { m.aggroId = Number(h.by.slice(1)); m.aggroUntil = now + 8000; }
+  }
   // Mob'lar
   for (const m of mobs) {
     if (!m.alive) {
@@ -1733,11 +1805,23 @@ setInterval(() => {
       }
       continue;
     }
+    const homeGap = Math.hypot(m.x - m.homeX, m.z - m.homeZ);
+    if (homeGap > 24) { m.returning = true; m.aggroId = null; }
+    if (m.returning) {
+      if (homeGap < 1) { m.returning = false; m.hp = m.maxHp; }
+      else { m.x += (m.homeX - m.x) / homeGap * 6 * dt; m.z += (m.homeZ - m.z) / homeGap * 6 * dt; }
+      continue;
+    }
     let target = null, best = AGGRO_RANGE;
     for (const p of players.values()) {
+      if (m.kind === 'worm') break;   // başlangıç yaratığı: yalnızca vurulunca karşılık verir
       if (p.dead || p.map !== m.map || inSafe(p.map, p.x, p.z)) continue;
       const d = dist(p, m);
       if (d < best) { best = d; target = p; }
+    }
+    if (!target && m.aggroId !== null && now < (m.aggroUntil || 0)) {
+      const p = players.get(m.aggroId);
+      if (p && !p.dead && p.map === m.map && !inSafe(p.map, p.x, p.z)) { target = p; best = dist(p, m); }
     }
     if (target) {
       if (best > 1.8) {
@@ -1778,7 +1862,7 @@ setInterval(() => {
     for (const [tid, inv] of partyInvites) if (Date.now() - inv.at > PARTY_INVITE_TTL) partyInvites.delete(tid);
   }
   // Durumu herkese yolla
-  if (!globalThis.__lastPersist || now - globalThis.__lastPersist >= 1000) { for (const p of players.values()) persistPlayer(p, false); if (players.size) saveDatabase(); globalThis.__lastPersist = now; }
+  if (!globalThis.__lastPersist || now - globalThis.__lastPersist >= 1000) { for (const p of players.values()) persistPlayer(p, false); if ([...players.values()].some(p => !p.isBot)) saveDatabase(); globalThis.__lastPersist = now; }
   const hitMap = (h) => { const id = Number(String(h.key).slice(1)); if (h.key[0] === 'm') return mobs[id] && mobs[id].map; const pl = players.get(id); return pl && pl.map; };
   const buildState = (mapId) => JSON.stringify({
     t: 'state', map: mapId,
@@ -1798,15 +1882,14 @@ setInterval(() => {
       id: m.id, kind: m.kind, x: m.x, z: m.z, hp: Math.max(0, Math.round(m.hp)),
       maxHp: m.maxHp, lvl: m.lvl, name: m.name, alive: m.alive, angle: m.angle || 0,
     })),
-    bossSkill: mapId === 'main' && boss.alive && boss.skill ? { x: boss.x, z: boss.z, angle: boss.skill.angle, startAt: boss.skill.startAt, fireAt: boss.skill.fireAt, endAt: boss.skill.endAt } : null,
+    bossSkill: mapId === boss.map && boss.alive && boss.skill ? { x: boss.x, z: boss.z, angle: boss.skill.angle, startAt: boss.skill.startAt, fireAt: boss.skill.fireAt, endAt: boss.skill.endAt } : null,
     hits: hits.filter((h) => hitMap(h) === mapId),
   });
   const stateMsgs = {};
-  for (const id of Object.keys(MAPS)) stateMsgs[id] = buildState(id);
   for (const c of wss.clients) {
-    if (c.readyState !== 1) continue;
+    if (c.readyState !== 1 || c.bufferedAmount > 512 * 1024) continue;   // yavaş bağlantıda kuyruk şişmesin
     const pl = c.playerId ? players.get(c.playerId) : null;
-    c.send(stateMsgs[pl ? pl.map : 'main']);
+    if (pl) c.send(stateMsgs[pl.map] || (stateMsgs[pl.map] = buildState(pl.map)));
   }
   hits = [];
 }, TICK_MS);
@@ -1835,7 +1918,7 @@ async function gracefulShutdown(signal) {
       for (let i = 0; i < 50 && pgSaving; i++) await new Promise(r => setTimeout(r, 100));
       await flushPg();
       await pgPool.end().catch(() => {});
-    } else saveDatabase();
+    } else saveDatabase(true);
     console.log(`💾 ${signal}: ${players.size} oyuncu kaydedildi, ${database.accounts.length} hesap yazıldı. Kapanıyor.`);
   } catch (e) { console.error('Kapanışta kayıt hatası:', e.message); }
   process.exit(0);
