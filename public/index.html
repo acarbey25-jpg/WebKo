@@ -724,6 +724,7 @@ function buildHuman(color, classType = 'warrior') {
   const S = 1.25;
   const c = new THREE.Color(color); const hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, 0.55, 0.42);   // oyuncu rengi → tunik rengi
   const isPriest = classType === 'priest';
+  const isMage = classType === 'mage';
   const tunic = isPriest ? 0xf3eee0 : c.getHex();
   const skinHex = 0xe3b08a, hairHex = 0x3a2616;
   const P = buildBody(S, isPriest
@@ -781,6 +782,13 @@ function buildHuman(color, classType = 'warrior') {
   P.raptorAura = makeWeaponAura(raptor, 0xffc400, 0.48, 1.43);
 
   if (isPriest) {
+    // Rahip kalkanı: yalnızca Rahip modelinde sol elde görünür.
+    const shield = new THREE.Group();
+    const shieldFace = new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.09,8), mat(0x8b9aab)); shieldFace.rotation.x = Math.PI/2; shield.add(shieldFace);
+    const shieldBoss = new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8), mat(0xd9bd70)); shieldBoss.position.z = 0.06; shield.add(shieldBoss);
+    const shieldCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.07,0.38,0.025), mat(0xe8d8a8)); shieldCrossV.position.z = 0.06; shield.add(shieldCrossV);
+    const shieldCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.28,0.07,0.025), mat(0xe8d8a8)); shieldCrossH.position.z = 0.06; shield.add(shieldCrossH);
+    shield.scale.set(0.9,0.9,0.9); shield.position.set(0.02,-0.02,0.18); shield.rotation.y=0.12; P.handL.add(shield); P.shield=shield;
     // Uzun beyaz cüppe + altın şerit, başın üstünde halka ve ucunda ışıklı küre olan asa.
     const robeMat = mat(0xf3eee0), trimMat = mat(0xc9a23c);
     const robe = cylM(0.2 * S, 0.37 * S, 0.8 * S, robeMat, 16); robe.scale.z = 0.86; robe.position.y = -0.36 * S; P.hips.add(robe);
@@ -795,8 +803,18 @@ function buildHuman(color, classType = 'warrior') {
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHolyTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.scale.set(0.75, 0.75, 1); glow.position.y = 1.78; staff.add(glow);
     staff.scale.setScalar(0.8); staff.position.set(-0.035, -0.12 * S, 0.2); staff.rotation.set(0.10, 0, -0.08);
-    P.handR.add(staff); P.staff = staff; P.staffOrb = orb; P.staffGlow = glow;
+    P.handR.add(staff); P.staff = staff; P.staffOrb = orb; P.staffGlow = glow; staff.visible = isMage;
   }
+  if (isMage) {
+    const staff = new THREE.Group();
+    const pole = cylM(0.035, 0.045, 1.95, M(0x4b2d78), 8); pole.position.y = 0.62; staff.add(pole);
+    const ringG = new THREE.Mesh(new THREE.TorusGeometry(0.12,0.025,8,16), M(0x9e8aff)); ringG.position.y=1.62; ringG.rotation.x=Math.PI/2; staff.add(ringG);
+    const orbMat = new THREE.MeshBasicMaterial({color:0x7e9dff});
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.11,12,10),orbMat); orb.position.y=1.78; staff.add(orb);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({map:getHolyTex(),color:0x7799ff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})); glow.scale.set(0.85,0.85,1); glow.position.y=1.78; staff.add(glow);
+    staff.scale.setScalar(0.82); staff.position.set(-0.035,-0.12*S,0.2); staff.rotation.set(0.10,0,-0.08); P.handR.add(staff); P.staff=staff; P.staffOrb=orb; P.staffGlow=glow;
+  }
+
   if (classType === 'archer') {
     // Yay sol elde, sağ el kirişi geriyor: yay gövde önünde ve dik tutulur.
     const bow = new THREE.Group();
@@ -1946,7 +1964,7 @@ function handleHit(h) {
   }
   const crit = h.kind === 'crit';
   const isArrow = h.projectile === 'arrow' || h.projectile === 'powerArrow';
-  const isHoly = h.projectile === 'holyBolt';
+  const isHoly = h.projectile === 'holyBolt' || h.projectile === 'fireball';
   const style = isHoly ? 'stab' : h.projectile === 'powerArrow' ? 'powerShot' : h.projectile === 'arrow' ? 'archer' : (crit ? 'slam' : (att && att.isMob ? 'stab' : 'swing'));
   let delay = 0;
   if (att) {
@@ -1970,7 +1988,7 @@ function handleHit(h) {
       const tip = new THREE.Vector3();
       if (att.parts.staffOrb) att.parts.staffOrb.getWorldPosition(tip); else tip.set(att.group.position.x, 1.8, att.group.position.z);
       const travel = Math.max(0.12, Math.hypot(victim.group.position.x - tip.x, victim.group.position.z - tip.z) / 22);
-      const big = crit;
+      const big = crit || h.projectile === 'fireball';
       later(delay, () => { const t2 = new THREE.Vector3(); if (att.parts.staffOrb) att.parts.staffOrb.getWorldPosition(t2); else t2.copy(tip); spawnHolyOrb(t2, victim.group.position, big, travel); });
       delay += travel;
     } else if (style !== 'stab') later(Math.max(0, delay - 0.09), () => spawnSlash(att, style));
@@ -2018,11 +2036,12 @@ function addLog(text, color) {
 }
 const barHtml = (cls, v, max, label) =>
   `<div class="bar"><div class="fill ${cls}" style="width:${Math.min(100, (v / max) * 100)}%"></div><span>${label} ${v}/${max}</span></div>`;
-const CLASS_NAMES = { warrior: 'Savaşçı', archer: 'Okçu', priest: 'Rahip' };
+const CLASS_NAMES = { warrior: 'Savaşçı', archer: 'Okçu', priest: 'Rahip', mage: 'Büyücü' };
 const classLabel = (c) => CLASS_NAMES[c] || 'Savaşçı';
 const CD_TOTAL = [2500, 5000, 5000, 8000];
 // 1. ve 4. tuşların simge / mana bilgisi sınıfa göre değişir
 const SKILL_UI = {
+  mage:    { s1: ['🔥', '18 MP'], s4: ['☄️', '32 MP', 'Nova: 4 tuşuna bas, menzilde yere tıkla', 9000] },
   warrior: { s1: ['⚔️', '15 MP'], s4: ['💥', '20 MP', 'Hücum: hedefe uçarak çarpar ve savurur', 8000] },
   archer:  { s1: ['🏹', '20 MP'], s4: ['💨', '15 MP', 'Geri Atılma: hızlıca uzaklaşır', 7000] },
   priest:  { s1: ['🌟', '18 MP'], s4: ['💚', '25 MP', 'Şifa: kendine ve party üyelerine %20 can', 6000] },
@@ -2081,8 +2100,8 @@ const RARITY = [
   { name: 'Rare', color: '#5aa9ff', hex: 0x4a90ff },
   { name: 'Legend', color: '#ffcc33', hex: 0xffc400 },
 ];
-const TYPE_ICON = { weapon: '🪓', raptor: '⚔️', bow: '🏹', crossbow: '🏹', staff: '🪄', head: '⛑️', arms: '🧤', chest: '🦺', legs: '👖', feet: '👢', ring: '💍', earring: '🧿', necklace: '📿', belt: '🔗', upgradeScroll:'📜', protectionCharm:'🛡️', hpPotion:'❤️', mpPotion:'💧' };
-const TYPE_LABEL = { weapon: 'Silah', raptor: 'Raptor · Efsanevi Tırpan', bow: 'Yay', crossbow: 'Arbalet', staff: 'Asa · Rahip', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık', ring: 'Yüzük', earring: 'Küpe', necklace: 'Kolye', belt: 'Kemer', upgradeScroll:'Upgrade Scroll', protectionCharm:'Koruma Tılsımı', hpPotion:'HP Potu', mpPotion:'Mana Potu' };
+const TYPE_ICON = { weapon: '🪓', raptor: '⚔️', bow: '🏹', crossbow: '🏹', staff: '🪄', shield: '🛡️', head: '⛑️', arms: '🧤', chest: '🦺', legs: '👖', feet: '👢', ring: '💍', earring: '🧿', necklace: '📿', belt: '🔗', upgradeScroll:'📜', protectionCharm:'🛡️', hpPotion:'❤️', mpPotion:'💧' };
+const TYPE_LABEL = { weapon: 'Silah', raptor: 'Raptor · Efsanevi Tırpan', bow: 'Yay', crossbow: 'Arbalet', staff: 'Asa · Büyücü', shield: 'Kalkan · Rahip', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık', ring: 'Yüzük', earring: 'Küpe', necklace: 'Kolye', belt: 'Kemer', upgradeScroll:'Upgrade Scroll', protectionCharm:'Koruma Tılsımı', hpPotion:'HP Potu', mpPotion:'Mana Potu' };
 const SLOT_LABEL = {
   weaponL: 'Sol El', weaponR: 'Sağ El', head: 'Kafa', arms: 'Kol', chest: 'Göğüslük', legs: 'Donluk', feet: 'Ayaklık',
   ring1: 'Yüzük', ring2: 'Yüzük', earring1: 'Küpe', earring2: 'Küpe', necklace: 'Kolye', belt: 'Kemer',
@@ -2378,7 +2397,7 @@ $('partyNo').addEventListener('click', () => { if (pendingInviteFrom !== null) w
 let selectedClass = 'warrior';
 function authMessage(text, error=true){ $('authMsg').textContent=text||''; $('authMsg').style.color=error?'#ffb4a8':'#a8e6b0'; }
 function showCharacters(data){
-  $('authCard').innerHTML = `<h2>Karakter Seçimi</h2><div style="color:#b9c6d3">Hesap: ${data.username}</div><div id="charList"></div><hr style="border-color:#394653"><h3>Yeni karakter oluştur</h3><label>Karakter adı</label><input id="charName" maxlength="16" placeholder="Örn. AcarBey"><label>Sınıf</label><select id="charClass"><option value="warrior">Savaşçı · Çift Balta</option><option value="archer">Okçu · Yay</option><option value="priest">Rahip · Şifacı</option></select><button id="createCharBtn">Karakter Oluştur</button><div id="authMsg"></div><button class="secondary" id="backLoginBtn">Hesaptan çık</button>`;
+  $('authCard').innerHTML = `<h2>Karakter Seçimi</h2><div style="color:#b9c6d3">Hesap: ${data.username}</div><div id="charList"></div><hr style="border-color:#394653"><h3>Yeni karakter oluştur</h3><label>Karakter adı</label><input id="charName" maxlength="16" placeholder="Örn. AcarBey"><label>Sınıf</label><select id="charClass"><option value="warrior">Savaşçı · Çift Balta</option><option value="archer">Okçu · Yay</option><option value="priest">Rahip · Kalkan / Şifacı</option><option value="mage">Büyücü · Asa / Ateş büyüleri</option></select><button id="createCharBtn">Karakter Oluştur</button><div id="authMsg"></div><button class="secondary" id="backLoginBtn">Hesaptan çık</button>`;
   const list=$('charList'); if(!data.characters.length) list.innerHTML='<p>Henüz karakterin yok. İlk karakterini oluştur.</p>';
   data.characters.forEach(c=>{const row=document.createElement('div');row.className='char-row';const label=document.createElement('div');label.innerHTML=`<b>${c.name}</b><br><small>${classLabel(c.classType)} · Lv ${c.lvl||1}</small>`;const btn=document.createElement('button');btn.textContent='Oyuna Gir';btn.onclick=()=>ws.send(JSON.stringify({t:'selectCharacter',characterId:c.id}));row.append(label,btn);list.appendChild(row);});
   $('createCharBtn').onclick=()=>ws.send(JSON.stringify({t:'createCharacter',name:$('charName').value,classType:$('charClass').value}));
@@ -2454,6 +2473,8 @@ ws.onmessage = (ev) => {
       e.alive = !p.dead;   // görünürlük döngüde: son vuruş animasyonu bitene kadar görünür kalır
       seen.add(key);
       if (e.parts.bow) e.parts.bow.visible = p.classType === 'archer' && p.weapType && p.weapType[1] === 'bow';
+      if (e.parts.staff) e.parts.staff.visible = p.classType === 'mage' && p.weapType && p.weapType[1] === 'staff';
+      if (e.parts.shield) e.parts.shield.visible = p.classType === 'priest' && p.weapType && p.weapType[0] === 'shield';
       if (e.parts.crossbow) e.parts.crossbow.visible = p.classType === 'archer' && p.weapType && p.weapType[1] === 'crossbow';
       if (e.glbBow) e.glbBow.visible = p.classType === 'archer' && p.weapType && p.weapType[1] === 'bow';
       if (e.glbArrow) e.glbArrow.visible = p.classType === 'archer' && p.weapType && (p.weapType[1] === 'bow' || p.weapType[1] === 'crossbow');
@@ -2637,11 +2658,36 @@ function sendInput() {
     ws.send(JSON.stringify({ t: 'input', dx, dz }));
   }
 }
-function useSkill(n) {
-  if (ws.readyState === 1) {
-    playSkillCast(n);
-    ws.send(JSON.stringify({ t: 'skill', n }));
+let mageNovaAiming = false;
+let mageNovaPoint = null;
+let mageNovaMarker = null;
+function beginMageNovaAim() {
+  if (!myState || myState.classType !== 'mage') return false;
+  mageNovaAiming = true;
+  if (!mageNovaMarker) {
+    mageNovaMarker = new THREE.Mesh(new THREE.RingGeometry(0.65,0.9,40), new THREE.MeshBasicMaterial({color:0x8cbbff,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthWrite:false}));
+    mageNovaMarker.rotation.x = -Math.PI/2; mageNovaMarker.position.y=0.08; scene.add(mageNovaMarker);
   }
+  mageNovaMarker.visible = true;
+  document.body.style.cursor = 'crosshair';
+  $('slot4').title = 'Nova hedefi: menzil içinde yere sol tıkla · Esc iptal';
+  return true;
+}
+function endMageNovaAim() {
+  mageNovaAiming = false; mageNovaPoint = null;
+  if (mageNovaMarker) mageNovaMarker.visible = false;
+  document.body.style.cursor = '';
+}
+function spawnNovaBurst(x,z) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.45,0.8,48), new THREE.MeshBasicMaterial({color:0x7cbcff,transparent:true,opacity:0.95,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  ring.rotation.x=-Math.PI/2; ring.position.set(x,0.12,z); scene.add(ring);
+  const start=performance.now();
+  const animate=()=>{ if (!ring.parent) return; const t=Math.min(1,(performance.now()-start)/520); ring.scale.setScalar(1+t*5.1); ring.material.opacity=0.95*(1-t); if(t<1) requestAnimationFrame(animate); else {scene.remove(ring); ring.geometry.dispose(); ring.material.dispose();} };
+  requestAnimationFrame(animate);
+}
+function useSkill(n) {
+  if (n === 4 && beginMageNovaAim()) { playSkillCast(n); return; }
+  if (ws.readyState === 1) { playSkillCast(n); ws.send(JSON.stringify({ t: 'skill', n })); }
 }
 for (let i = 1; i <= 4; i++) { const sl = $('slot' + i); if (sl) sl.addEventListener('click', () => useSkill(i)); }
 addEventListener('keydown', (e) => {
@@ -2658,7 +2704,7 @@ addEventListener('keydown', (e) => {
     ws.send(JSON.stringify({ t: e.code === 'KeyZ' ? 'targetNearest' : 'chase' }));
   }
   if (e.code === 'KeyE' && !e.repeat) { if (ws.readyState === 1) ws.send(JSON.stringify({t:'openUpgrade'})); }
-  if (e.code === 'Escape') { closePortalPanel(); if ($('upgradeOverlay').style.display === 'flex') closeUpgradeModal(); else toggleInv(false); }
+  if (e.code === 'Escape') { if (mageNovaAiming) { endMageNovaAim(); return; } closePortalPanel(); if ($('upgradeOverlay').style.display === 'flex') closeUpgradeModal(); else toggleInv(false); }
   if (e.code === 'Digit1' || e.code === 'Numpad1') useSkill(1);
   if (e.code === 'Digit2' || e.code === 'Numpad2') useSkill(2);
   if (e.code === 'Digit3' || e.code === 'Numpad3') useSkill(3);
@@ -2686,8 +2732,31 @@ document.addEventListener('visibilitychange', () => {
 [1, 2, 3].forEach((n) => $('slot' + n).addEventListener('mousedown', (e) => { e.stopPropagation(); useSkill(n); }));
 
 const raycaster = new THREE.Raycaster();
+function getGroundAim(clientX, clientY) {
+  const mouse = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(mouse, camera);
+  const hit = raycaster.intersectObject(ground, false)[0];
+  if (!hit || !myState) return null;
+  const px = Number(myState.x), pz = Number(myState.z);
+  const dx = hit.point.x-px, dz = hit.point.z-pz, d = Math.hypot(dx,dz);
+  const maxR = 13;
+  const scale = d > maxR ? maxR/d : 1;
+  return {x:THREE.MathUtils.clamp(px+dx*scale,-49.5,49.5), z:THREE.MathUtils.clamp(pz+dz*scale,-49.5,49.5)};
+}
+renderer.domElement.addEventListener('mousemove', (e) => {
+  if (!mageNovaAiming || !mageNovaMarker) return;
+  const pt = getGroundAim(e.clientX,e.clientY);
+  if (!pt) { mageNovaMarker.visible=false; return; }
+  mageNovaPoint=pt; mageNovaMarker.visible=true; mageNovaMarker.position.set(pt.x,0.08,pt.z);
+});
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
+  if (mageNovaAiming) {
+    const pt = getGroundAim(e.clientX,e.clientY);
+    if (!pt) return;
+    if (ws.readyState === 1) { playSkillCast(4); spawnNovaBurst(pt.x,pt.z); ws.send(JSON.stringify({t:'skill',n:4,x:pt.x,z:pt.z})); }
+    endMageNovaAim(); return;
+  }
   const mouse = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(mouse, camera);
   if ($('shopOverlay').style.display === 'flex' || $('inspectOverlay').style.display === 'flex') return;
