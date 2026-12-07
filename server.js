@@ -1224,6 +1224,19 @@ function handleChat(p, m) {
   if (text[0] === '/') {
     const mt = text.match(/^\/(\S+)\s*(.*)$/);
     const cmd = mt ? mt[1].toLowerCase() : '', rest = mt ? mt[2] : '';
+    if (cmd === 'n') {
+      if (!p.isGM) return log(p, 'Bu duyuruyu yalnızca GM gönderebilir.', '#ff8888');
+      text = cleanChatText(rest);
+      if (!text) return log(p, 'Kullanım: /n Duyuru metni', '#ff8888');
+      const now = Date.now();
+      p.chatTimes = (p.chatTimes || []).filter(t => now - t < CHAT_BURST_MS);
+      if (p.chatTimes.length && now - p.chatTimes[p.chatTimes.length - 1] < CHAT_MIN_GAP_MS) return;
+      if (p.chatTimes.length >= CHAT_BURST) return log(p, 'Çok hızlı duyuru gönderiyorsun, biraz bekle.', '#ffb4a8');
+      p.chatTimes.push(now);
+      const notice = { t: 'chat', ch: 'notice', from: p.name, text };
+      for (const q of players.values()) if (q && !q.isBot) sendTo(q, notice);
+      return;
+    }
     if (cmd === 'p' || cmd === 'm' || cmd === 'g') { ch = cmd === 'p' ? 'party' : cmd === 'm' ? 'map' : 'all'; text = rest; }
     else if (cmd === 'w') {
       const wm = rest.match(/^(\S+)\s+(.+)$/);
