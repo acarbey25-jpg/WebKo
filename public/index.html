@@ -139,11 +139,6 @@
   #minimapBox.collapsed #minimap { display:none; }
   #minimap { display:block; width:170px; height:170px; }
   #chatBox { position:fixed; left:10px; right:auto; bottom:10px; z-index:24; width:clamp(210px,32vw,340px); height:195px; display:flex; flex-direction:column; border:2px solid rgba(167,137,73,.75); border-radius:10px; background:rgba(8,14,20,.55); box-shadow:0 4px 16px #0009; overflow:hidden; }
-  #gmNoticeTrack { position:fixed; top:12px; left:0; width:100%; height:42px; z-index:80; overflow:hidden; pointer-events:none; display:none; }
-  #gmNoticeText { position:absolute; left:0; top:0; white-space:nowrap; padding:7px 18px; border:1px solid rgba(255,220,70,.7); border-radius:8px; background:linear-gradient(90deg,rgba(35,25,0,.88),rgba(70,48,0,.78),rgba(35,25,0,.88)); color:#ffe34d; font-size:21px; line-height:26px; font-weight:900; letter-spacing:.5px; text-shadow:0 2px 3px #000,0 0 10px #ffbd00; box-shadow:0 3px 14px #0009; transform:translateX(-110%); }
-  #gmNoticeText.run { animation:gmNoticeSlide 7s linear 2; }
-  @keyframes gmNoticeSlide { from { transform:translateX(-110%); } to { transform:translateX(110vw); } }
-  @media(max-width:600px) { #gmNoticeText { font-size:16px; line-height:22px; } }
   #fpsToggle { position:fixed; top:10px; right:10px; z-index:31; width:25px; height:25px; border:1px solid rgba(167,137,73,.8); border-radius:6px; background:rgba(8,16,10,.85); color:#b9f6c5; cursor:pointer; }
   #chatLog { flex:1; overflow-y:auto; padding:6px 8px; font-size:12px; line-height:1.4; color:#fff; text-shadow:0 1px 2px #000; word-break:break-word; scrollbar-width:thin; user-select:text; }
   #chatLog .cl { margin:1px 0; }
@@ -191,8 +186,7 @@
 <div id="portalPanel"><h3>TELEPORT</h3><div class="sub">Gitmek istediğin haritaya çift tıkla</div><div id="portalList"></div><button id="portalClose">Kapat</button></div>
 <div id="mapBanner"></div>
 <div id="minimapBox"><div id="minimapHead"><button id="minimapHome" type="button" title="Başlangıç noktasına ışınlan">🏠</button><div id="minimapTitle">Harita</div><button id="minimapToggle" type="button" title="Haritayı küçült">⌄</button></div><canvas id="minimap" width="170" height="170"></canvas></div>
-<div id="gmNoticeTrack"><div id="gmNoticeText"></div></div>
-<div id="chatBox"><div id="chatLog"></div><div id="chatBar"><button id="chatChBtn" type="button" title="Kanal değiştir (Tab)">Genel</button><input id="chatInput" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter: yaz · /w Nick mesaj · GM: /n duyuru"></div></div>
+<div id="chatBox"><div id="chatLog"></div><div id="chatBar"><button id="chatChBtn" type="button" title="Kanal değiştir (Tab)">Genel</button><input id="chatInput" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter: yaz · /w Nick mesaj"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
@@ -239,8 +233,7 @@ for(let i=0;i<18000;i++){ const x=Math.random()*512,y=Math.random()*512; gctx.fi
 const grassTex = new THREE.CanvasTexture(groundCanvas); grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping; grassTex.repeat.set(8,8);
 const islandShape = new THREE.Shape();
 islandShape.moveTo(-45,-26); islandShape.bezierCurveTo(-49,-12,-43,5,-46,18); islandShape.bezierCurveTo(-42,34,-28,45,-12,43); islandShape.bezierCurveTo(3,48,18,43,31,39); islandShape.bezierCurveTo(45,32,48,16,44,2); islandShape.bezierCurveTo(49,-14,39,-33,24,-39); islandShape.bezierCurveTo(8,-47,-11,-43,-24,-39); islandShape.bezierCurveTo(-37,-40,-44,-36,-45,-26);
-islandShape.scale(2,2);
-const islandGeo = new THREE.ShapeGeometry(islandShape, 28); islandGeo.rotateX(-Math.PI/2);
+const islandGeo = new THREE.ShapeGeometry(islandShape, 28); islandGeo.rotateX(-Math.PI/2); islandGeo.scale(2,1,2);
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(360,360),new THREE.MeshLambertMaterial({color:0x315f78})); sea.rotation.x=-Math.PI/2; sea.position.y=-1.15; mainWorld.add(sea);
 const ground = new THREE.Mesh(islandGeo, new THREE.MeshLambertMaterial({ map:grassTex, color:0xffffff })); ground.position.y=-0.12; mainWorld.add(ground);
 // Çevrede kıyı kayaları ve çim tümsekleri.
@@ -2896,23 +2889,13 @@ function updateMinimap(now) {
 }
 
 // ---------- Sohbet ----------
-const CHAT_COLORS = { all: '#ffe9a8', map: '#bfe3ff', party: '#9dff9d', whisper: '#ff9bf0', notice: '#ffe34d', sys: '#aab4bf' };
-const CHAT_TAGS = { all: 'Genel', map: 'Harita', party: 'Party', whisper: 'Fısıltı', notice: 'Duyuru' };
+const CHAT_COLORS = { all: '#ffe9a8', map: '#bfe3ff', party: '#9dff9d', whisper: '#ff9bf0', sys: '#aab4bf' };
+const CHAT_TAGS = { all: 'Genel', map: 'Harita', party: 'Party', whisper: 'Fısıltı' };
 const CHAT_SEND = [['all', 'Genel'], ['map', 'Harita'], ['party', 'Party']];
 let chatSendIdx = 0;
-function showGMNotice(message) {
-  const track = $('gmNoticeTrack'), el = $('gmNoticeText'); if (!track || !el) return;
-  el.textContent = 'Duyuru: ' + message;
-  track.style.display = 'block';
-  el.classList.remove('run');
-  void el.offsetWidth;
-  el.classList.add('run');
-  el.addEventListener('animationend', () => { el.classList.remove('run'); track.style.display = 'none'; }, { once: true });
-}
 function addChat(m) {
   const log = $('chatLog'); if (!log) return;
   const color = CHAT_COLORS[m.ch] || '#fff';
-  if (m.ch === 'notice') showGMNotice(m.text);
   const row = document.createElement('div'); row.className = 'cl';
   if (m.ch === 'sys') {
     row.style.color = color; row.textContent = m.text;
@@ -2920,11 +2903,7 @@ function addChat(m) {
     const whisperOut = m.ch === 'whisper' && m.dir === 'to';
     const other = m.ch === 'whisper' ? (whisperOut ? m.to : m.from) : m.from;
     const label = whisperOut ? '→ ' + m.to : m.from;
-    if (m.ch === 'notice') {
-      row.innerHTML = `<b style="color:${color};text-shadow:0 1px 3px #000">[Duyuru] ${escapeInspectText(m.from)}: ${escapeInspectText(m.text)}</b>`;
-    } else {
-      row.innerHTML = `<span style="color:${color}">[${CHAT_TAGS[m.ch] || m.ch}]</span> <b class="cn" data-name="${escapeInspectText(other)}" style="color:${color}">${escapeInspectText(label)}</b>: <span style="color:${m.ch === 'whisper' ? color : '#fff'}">${escapeInspectText(m.text)}</span>`;
-    }
+    row.innerHTML = `<span style="color:${color}">[${CHAT_TAGS[m.ch] || m.ch}]</span> <b class="cn" data-name="${escapeInspectText(other)}" style="color:${color}">${escapeInspectText(label)}</b>: <span style="color:${m.ch === 'whisper' ? color : '#fff'}">${escapeInspectText(m.text)}</span>`;
   }
   const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
   log.appendChild(row);
