@@ -57,8 +57,13 @@ const SKILL1_MANA = 15;
 const ARCHER_SKILL_MANA = 20;      // 1 tuşu: Güçlü Vuruş
 const CD = { 1: 2500, 2: 5000, 3: 5000, 4: 6000 };
 // 4. tuş: her sınıfın kendi özel yeteneği (Savaşçı: Hücum, Okçu: Geri Atılma, Rahip: Şifa)
-const SKILL4_CD = { warrior: 8000, archer: 7000, priest: 6000 };
-const SKILL4_MANA = { warrior: 20, archer: 15, priest: 25 };
+const SKILL4_CD = { warrior: 8000, archer: 7000, priest: 6000, mage: 9000 };
+const SKILL4_MANA = { warrior: 20, archer: 15, priest: 25, mage: MAGE_NOVA_MANA };
+const MAGE_RANGE = 15;                 // Büyücü ateş topu menzili
+const MAGE_NOVA_RANGE = 13;             // Nova hedef noktası azami menzili
+const MAGE_NOVA_RADIUS = 4.2;            // Nova alan yarıçapı
+const MAGE_SKILL_MANA = 18;
+const MAGE_NOVA_MANA = 32;
 const PRIEST_RANGE = 6.5;              // Rahip menzili (uzaktan büyü)
 const PRIEST_SKILL_MANA = 18;          // Rahip 1 tuşu: Kutsal Ok
 const PRIEST_HEAL_RANGE = 22;          // Şifa: bu mesafedeki party üyelerine ulaşır
@@ -86,19 +91,19 @@ const SELL_BASE = [4, 12, 40, 160];
 
 // Hangi eşya türü hangi slota takılır (boşsa ilk sıradaki seçilir)
 const SLOTS_FOR = {
-  weapon: ['weaponR', 'weaponL'], raptor: ['weaponR'], bow: ['weaponR'], crossbow: ['weaponR'], staff: ['weaponR'], head: ['head'], arms: ['arms'], chest: ['chest'],
+  weapon: ['weaponR', 'weaponL'], raptor: ['weaponR'], bow: ['weaponR'], crossbow: ['weaponR'], staff: ['weaponR'], shield: ['weaponL'], head: ['head'], arms: ['arms'], chest: ['chest'],
   legs: ['legs'], feet: ['feet'], ring: ['ring1', 'ring2'], earring: ['earring1', 'earring2'],
   necklace: ['necklace'], belt: ['belt'],
 };
-const CLASS_WEAPONS = { warrior: ['weapon', 'raptor'], archer: ['bow', 'crossbow'], priest: ['staff'] };
-const ALL_WEAPON_TYPES = ['weapon', 'raptor', 'bow', 'crossbow', 'staff'];
+const CLASS_WEAPONS = { warrior: ['weapon', 'raptor'], archer: ['bow', 'crossbow'], priest: ['shield'], mage: ['staff'] };
+const ALL_WEAPON_TYPES = ['weapon', 'raptor', 'bow', 'crossbow', 'staff', 'shield'];
 const weaponClassOk = (cls, type) => !ALL_WEAPON_TYPES.includes(type) || (CLASS_WEAPONS[cls] || []).includes(type);
 const ALL_SLOTS = ['weaponL', 'weaponR', 'head', 'arms', 'chest', 'legs', 'feet',
   'ring1', 'ring2', 'earring1', 'earring2', 'necklace', 'belt'];
 
 // Türe göre temel statlar: yalnızca nadirlik kalitesi belirler; mob/karakter seviyesi item gücünü etkilemez.
 const BASE_STATS = {
-  weapon: { atk: 3 }, raptor: { atk: 7.5 }, bow: { atk: 2.5 }, crossbow: { atk: 3.2 }, staff: { atk: 2.8 },
+  weapon: { atk: 3 }, raptor: { atk: 7.5 }, bow: { atk: 2.5 }, crossbow: { atk: 3.2 }, staff: { atk: 4.2, mp: 4 }, shield: { def: 4, hp: 8 },
   head: { def: 2, hp: 6 },
   arms: { def: 1.5, atk: 1 },
   chest: { def: 3, hp: 10 },
@@ -110,7 +115,7 @@ const BASE_STATS = {
   belt: { def: 1.5, hp: 8 },
 };
 const TYPE_NAMES = {
-  weapon: ['Balta', 'Savaş Baltası', 'Kemik Baltası', 'Çift Ağızlı Balta'], bow: ['Avcı Yayı', 'Meşe Yay', 'Kompozit Yay'], crossbow: ['Hafif Arbalet', 'Avcı Arbaleti', 'Savaş Arbaleti'], staff: ['Rahip Asası', 'Şifacı Asası', 'Kutsal Asa'],
+  weapon: ['Balta', 'Savaş Baltası', 'Kemik Baltası', 'Çift Ağızlı Balta'], bow: ['Avcı Yayı', 'Meşe Yay', 'Kompozit Yay'], crossbow: ['Hafif Arbalet', 'Avcı Arbaleti', 'Savaş Arbaleti'], staff: ['Alev Asası', 'Büyücü Asası', 'Kadim Asa'], shield: ['Rahip Kalkanı', 'Kutsal Kalkan', 'İnanç Kalkanı'],
   head: ['Miğfer', 'Boynuzlu Başlık', 'Demir Kask'],
   arms: ['Eldiven', 'Kol Zırhı', 'Pençe Bileklik'],
   chest: ['Göğüslük', 'Deri Yelek', 'Zincir Zırh'],
@@ -134,7 +139,7 @@ function rollRarity() {
 }
 
 function makeItem(_mobLevel, forcedType, forcedRarity) {
-  const types = Object.keys(BASE_STATS).filter(t => !['bow', 'crossbow', 'raptor', 'staff'].includes(t));
+  const types = Object.keys(BASE_STATS).filter(t => !['bow', 'crossbow', 'raptor', 'staff', 'shield'].includes(t));
   const type = forcedType || types[Math.floor(Math.random() * types.length)];
   const rarity = forcedRarity !== undefined ? forcedRarity : rollRarity();
   const scale = RARITY_MULT[rarity];
@@ -245,8 +250,7 @@ function botItemScore(item) {
 }
 function botCanUse(bot, item) {
   if (!item || !SLOTS_FOR[item.type]) return false;
-  if (bot.classType === 'warrior' && ['bow','crossbow','staff'].includes(item.type)) return false;
-  if (bot.classType === 'archer' && ['weapon','raptor'].includes(item.type)) return false;
+  if (!weaponClassOk(bot.classType, item.type)) return false;
   return true;
 }
 function botCount(bot, type) {
@@ -490,7 +494,7 @@ function makeUpgradeSupply(type) {
     price: isCharm ? 80 : 25 };
 }
 function itemCanUpgrade(it) {
-  return !!it && ['weapon','raptor','bow','crossbow','staff','head','arms','chest','legs','feet','ring','earring','necklace','belt'].includes(it.type);
+  return !!it && ['weapon','raptor','bow','crossbow','staff','shield','head','arms','chest','legs','feet','ring','earring','necklace','belt'].includes(it.type);
 }
 function isNearAnvil(p) { return p.map === 'main' && Math.hypot(p.x - ANVIL_X, p.z - ANVIL_Z) <= ANVIL_USE_RANGE && safeDistance(p.x,p.z) <= SAFE_RADIUS; }
 function upgradeItem(p, itemIndex, scrollIndex, charmIndex) {
@@ -547,7 +551,7 @@ function createGMItem(target, rawName, plus, quantity) {
   }
   const aliases = {
     'balta': 'weapon', 'silah': 'weapon', 'weapon': 'weapon', 'cift balta': 'weapon', 'çift balta': 'weapon',
-    'asa': 'staff', 'staff': 'staff', 'rahip asasi': 'staff', 'yay': 'bow', 'bow': 'bow', 'arbalet': 'crossbow', 'crossbow': 'crossbow', 'tatar yayi': 'crossbow', 'miğfer': 'head', 'migfer': 'head', 'kask': 'head', 'head': 'head',
+    'asa': 'staff', 'staff': 'staff', 'büyücü asası': 'staff', 'buyucu asasi': 'staff', 'kalkan': 'shield', 'rahip kalkani': 'shield', 'shield': 'shield', 'yay': 'bow', 'bow': 'bow', 'arbalet': 'crossbow', 'crossbow': 'crossbow', 'tatar yayi': 'crossbow', 'miğfer': 'head', 'migfer': 'head', 'kask': 'head', 'head': 'head',
     'eldiven': 'arms', 'kol zirhi': 'arms', 'arms': 'arms', 'gogusluk': 'chest', 'zincir zirh': 'chest', 'chest': 'chest',
     'pantolon': 'legs', 'bacak zirhi': 'legs', 'legs': 'legs', 'bot': 'feet', 'cizme': 'feet', 'feet': 'feet',
     'yuzuk': 'ring', 'ring': 'ring', 'kupe': 'earring', 'earring': 'earring', 'kolye': 'necklace', 'necklace': 'necklace',
@@ -562,7 +566,8 @@ function createGMItem(target, rawName, plus, quantity) {
   if (!type) return null;
   if (['bow','crossbow'].includes(type) && target.classType !== 'archer') return { error: 'Yay ve arbalet yalnızca Okçu karakterine verilebilir.' };
   if (type === 'weapon' && target.classType !== 'warrior') return { error: 'Balta yalnızca Savaşçı karakterine verilebilir.' };
-  if (type === 'staff' && target.classType !== 'priest') return { error: 'Asa yalnızca Rahip karakterine verilebilir.' };
+  if (type === 'staff' && target.classType !== 'mage') return { error: 'Asa yalnızca Büyücü karakterine verilebilir.' };
+  if (type === 'shield' && target.classType !== 'priest') return { error: 'Kalkan yalnızca Rahip karakterine verilebilir.' };
   const item = makeItem(1, type, 3);
   item.plus = plus;
   return item;
@@ -1033,22 +1038,22 @@ function killPlayer(p, now) {
   log(p, 'Öldün! Birazdan başlangıç noktasında doğacaksın.');
 }
 
-function useSkill(p, n, now) {
+function useSkill(p, n, now, request = {}) {
   if (!CD[n] || now < p.cd[n]) return;
   if (n === 1) {
     const m = p.targetId !== null ? mobs[p.targetId] : null;
     if (!m || !m.alive) return log(p, 'Önce bir hedef seç.');
-    const range = rangeOf(p);
+    const range = p.classType === 'mage' ? MAGE_RANGE : rangeOf(p);
     if (dist(p, m) > range) return log(p, 'Hedef menzil dışında.');
-    const manaCost = p.classType === 'archer' ? ARCHER_SKILL_MANA : p.classType === 'priest' ? PRIEST_SKILL_MANA : SKILL1_MANA;
+    const manaCost = p.classType === 'archer' ? ARCHER_SKILL_MANA : p.classType === 'priest' ? PRIEST_SKILL_MANA : p.classType === 'mage' ? MAGE_SKILL_MANA : SKILL1_MANA;
     if (p.mana < manaCost) return log(p, 'Yeterli mana yok.');
     if (p.classType === 'archer' && p.arrows <= 0) return log(p, 'Okun kalmadı.');
     p.mana -= manaCost; p.cd[1] = now + CD[1]; p.lastAttack = now;
     if (p.classType === 'archer') p.arrows--;
-    const multiplier = p.classType === 'archer' ? 2.2 : p.classType === 'priest' ? 2.3 : 2.5;
+    const multiplier = p.classType === 'archer' ? 2.2 : p.classType === 'priest' ? 2.3 : p.classType === 'mage' ? 2.0 : 2.5;
     const dmg = Math.round((8 + p.lvl * 2 + randInt(0, 6) + p.bonus.atk) * multiplier);
     m.hp -= dmg;
-    hits.push({ key: 'm' + m.id, text: dmg + '!', kind: 'crit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'powerArrow' : p.classType === 'priest' ? 'holyBolt' : null });
+    hits.push({ key: 'm' + m.id, text: dmg + '!', kind: 'crit', by: 'p' + p.id, projectile: p.classType === 'archer' ? 'powerArrow' : p.classType === 'priest' ? 'holyBolt' : p.classType === 'mage' ? 'fireball' : null });
     if (m.hp <= 0) killMob(m, p, now);
     sendTo(p, { t:'ammo', arrows:p.arrows });
   } else if (n === 2) {
@@ -1078,6 +1083,29 @@ function useClassSkill(p, now) {
   if (p.mana < manaCost) { log(p, 'Yeterli mana yok.'); return false; }
   const target = p.targetId !== null ? mobs[p.targetId] : null;
   const hasTarget = !!(target && target.alive && target.map === p.map);
+
+  if (cls === 'mage') {
+    const tx = Number(request.x), tz = Number(request.z);
+    if (!Number.isFinite(tx) || !Number.isFinite(tz)) { log(p, 'Nova için önce 4 tuşuna bas, sonra yerde hedef noktayı seç.'); return false; }
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.35) { log(p, 'Nova noktası çok yakın.'); return false; }
+    const scale = d > MAGE_NOVA_RANGE ? MAGE_NOVA_RANGE / d : 1;
+    const aimX = clamp(p.x + dx * scale, -MAP_HALF, MAP_HALF);
+    const aimZ = clamp(p.z + dz * scale, -MAP_HALF, MAP_HALF);
+    if (p.mana < MAGE_NOVA_MANA) { log(p, 'Nova için yeterli mana yok.'); return false; }
+    p.mana -= MAGE_NOVA_MANA; p.cd[4] = now + SKILL4_CD.mage; p.targetId = null; p.chase = false;
+    let struck = 0;
+    for (const mob of mobs) {
+      if (!mob.alive || mob.map !== p.map || Math.hypot(mob.x - aimX, mob.z - aimZ) > MAGE_NOVA_RADIUS) continue;
+      const dmg = Math.round((10 + p.lvl * 2.4 + randInt(0, 8) + p.bonus.atk) * 1.65);
+      mob.hp -= dmg; struck++;
+      hits.push({ key: 'm' + mob.id, text: dmg + '!', kind: 'crit', by: 'p' + p.id, projectile: 'nova' });
+      if (mob.hp <= 0) killMob(mob, p, now);
+    }
+    hits.push({ key: 'p' + p.id, text: struck ? `Nova · ${struck}` : 'Nova!', kind: 'mana', by: 'p' + p.id, fx: 'nova', x: aimX, z: aimZ });
+    log(p, struck ? `✨ Nova ${struck} hedefe isabet etti!` : '✨ Nova patladı ama hedef vurmadı.', '#a7e8ff');
+    return true;
+  }
 
   if (cls === 'priest') {
     // Şifa: kendine ve party üyelerine hedefin max canının %20'si kadar can basar.
@@ -1278,10 +1306,13 @@ function makePlayer(ws, account, character) {
   // Eski item kayıtlarını mob/karakter seviyesinden bağımsız rarity statlarına dönüştür.
   for (let i = 0; i < p.bag.length; i++) if (p.bag[i]) normalizeItemForRarity(p.bag[i]);
   for (const slot of ALL_SLOTS) { if (!(slot in p.equip)) p.equip[slot] = null; if (p.equip[slot]) normalizeItemForRarity(p.equip[slot]); }
+  if (p.classType === 'priest' && p.equip.weaponR?.type === 'staff') { const old = p.equip.weaponR; p.equip.weaponR = null; if (!p.equip.weaponL) p.equip.weaponL = { ...old, type:'shield', name:'Rahip Kalkanı', atk:0, def:Math.max(4,old.def||0), hp:Math.max(8,old.hp||0), mp:0 }; else p.bag[p.bag.indexOf(null)] = old; }
+  if (p.classType === 'mage' && p.equip.weaponL?.type === 'shield') { const old = p.equip.weaponL; p.equip.weaponL = null; const free = p.bag.indexOf(null); if (free >= 0) p.bag[free] = old; }
   // Eski kayıtlarla uyumluluk: qty alanı olmayan stack malzemeler x1 kabul edilir.
   for (const it of p.bag) if (it && STACKABLE_TYPES.has(it.type)) it.qty = Math.min(MAX_STACK_SIZE, Math.max(1, Number(it.qty) || 1));
   if (!d.equip) {
-    if (p.classType === 'priest') p.equip.weaponR = {uid:nextItemUid++,type:'staff',rarity:0,lvl:1,name:'Başlangıç Asası',atk:3,def:0,hp:0,mp:0,price:2};
+    if (p.classType === 'mage') p.equip.weaponR = {uid:nextItemUid++,type:'staff',rarity:0,lvl:1,name:'Başlangıç Asası',atk:4,def:0,hp:0,mp:4,price:2};
+    else if (p.classType === 'priest') p.equip.weaponL = {uid:nextItemUid++,type:'shield',rarity:0,lvl:1,name:'Başlangıç Kalkanı',atk:0,def:4,hp:8,mp:0,price:2};
     else if (p.classType === 'archer') p.equip.weaponR = {uid:nextItemUid++,type:'bow',rarity:0,lvl:1,name:'Başlangıç Yayı',atk:3,def:0,hp:0,mp:0,price:2};
     else for (const slot of ['weaponL','weaponR']) p.equip[slot] = {uid:nextItemUid++,type:'weapon',rarity:0,lvl:1,name:'Paslı Balta',atk:2,def:0,hp:0,mp:0,price:2};
     if (!Array.isArray(d.bag)) { p.bag[0] = makeUpgradeSupply('upgradeScroll'); p.bag[1] = makeUpgradeSupply('upgradeScroll'); p.bag[2] = makeUpgradeSupply('protectionCharm'); }
@@ -1450,10 +1481,10 @@ wss.on('connection', (ws) => {
       if (m.t === 'createCharacter' && ws.authAccount) {
         const a = getAccount(ws.authAccount); if (!a) return sendAuth(ws,'login');
         if (a.characters.length >= 3) return sendAuth(ws,'error',{message:'Bir hesap en fazla 3 karakter oluşturabilir.'});
-        const name = String(m.name || '').trim(); const classType = ['archer', 'priest'].includes(m.classType) ? m.classType : 'warrior';
+        const name = String(m.name || '').trim(); const classType = ['archer', 'priest', 'mage'].includes(m.classType) ? m.classType : 'warrior';
         if (!/^[a-zA-Z0-9_ğüşöçıİĞÜŞÖÇ]{3,16}$/.test(name)) return sendAuth(ws,'error',{message:'Karakter adı 3-16 karakter olmalı.'});
         if (database.accounts.some(ac=>ac.characters.some(c=>c.name.toLowerCase()===name.toLowerCase()))) return sendAuth(ws,'error',{message:'Bu karakter adı kullanılıyor.'});
-        const color = classType === 'archer' ? 0x477d4a : classType === 'priest' ? 0xe8dcc0 : 0x8b623f;
+        const color = classType === 'archer' ? 0x477d4a : classType === 'priest' ? 0xe8dcc0 : classType === 'mage' ? 0x6e70d8 : 0x8b623f;
         const c = {id:crypto.randomUUID(),name,classType,color,data:null,createdAt:Date.now()}; a.characters.push(c); saveDatabase(true);
         return sendAuth(ws,'characters',{username:a.username,characters:a.characters.map(ch=>({id:ch.id,name:ch.name,classType:ch.classType,lvl:ch.data?.lvl || 1}))});
       }
@@ -1500,7 +1531,7 @@ wss.on('connection', (ws) => {
       else if (m.t === 'unequip') { unequipItem(p,String(m.slot)); persistPlayer(p); }
       else if (m.t === 'move') { moveItem(p,Number(m.from),Number(m.to)); persistPlayer(p); }
       else if (m.t === 'sell') { sellItem(p,Number(m.from)); persistPlayer(p); }
-      else if (m.t === 'skill' && !p.dead) useSkill(p,Number(m.n),Date.now());
+      else if (m.t === 'skill' && !p.dead) useSkill(p,Number(m.n),Date.now(),m);
       else if (m.t === 'inspect') {
         const target = players.get(Number(m.id));
         if (!target || target.map !== p.map || target.id === p.id) return;
