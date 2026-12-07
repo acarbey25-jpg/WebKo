@@ -130,20 +130,20 @@ const TYPE_NAMES = {
 const EXTRA_UNIT = { atk: 1.5, def: 1.5, hp: 6, mp: 5 };
 let nextItemUid = 1;
 
-function rollRarity(maxRarity = 3) {
-  // Ana haritada efsanevi (sarı) eşya düşmez; kış/2. haritada düşebilir.
+function rollRarity(maxRarity = 3, rareBias = false) {
+  // İki haritada da efsanevi kapalı. Winter'da Rare ağırlıklı dağılım.
   const r = Math.random();
-  if (maxRarity >= 3 && r < 0.02) return 3; // Legend: %2 (yalnızca 2. harita)
+  if (maxRarity >= 2 && rareBias && r < 0.68) return 2;
   if (r < 0.10) return 2;
   if (r < 0.35) return 1;
   return 0;
 }
 
-function makeItem(_mobLevel, forcedType, forcedRarity, maxRarity = 3) {
+function makeItem(_mobLevel, forcedType, forcedRarity, maxRarity = 3, rareBias = false) {
   // Tüm normal ekipman türleri drop havuzunda: 4 job silahları/kalkanları da düşebilir.
   const types = Object.keys(BASE_STATS).filter(t => t !== 'raptor');
   const type = forcedType || types[Math.floor(Math.random() * types.length)];
-  const rarity = forcedRarity !== undefined ? forcedRarity : rollRarity(maxRarity);
+  const rarity = forcedRarity !== undefined ? forcedRarity : rollRarity(maxRarity, rareBias);
   const scale = RARITY_MULT[rarity];
   const item = { uid: nextItemUid++, type, rarity, plus: 0, atk: 0, def: 0, hp: 0, mp: 0 };
   for (const [stat, base] of Object.entries(BASE_STATS[type])) {
@@ -898,49 +898,49 @@ let hits = []; // bu tick'te olan vuruşlar (hasar yazıları için)
 
 const mobs = [];
 const MOB_ZONES = [
-  {x:-29,z:-12}, {x:5,z:-31}, {x:32,z:-12}, {x:29,z:28}
+  {x:-58,z:-30}, {x:0,z:-62}, {x:58,z:-30}, {x:58,z:42},
+  {x:-58,z:42}, {x:0,z:5}
+];
+const MAIN_SPECIES = [
+  {kind:'worm', name:'Worm', min:1, max:5, count:2},
+  {kind:'goblin', name:'Goblin', min:5, max:10, count:2},
+  {kind:'dog', name:'Köpek', min:10, max:15, count:2},
+  {kind:'crow', name:'Karga', min:15, max:20, count:2},
+];
+const WINTER_SPECIES = [
+  {kind:'snake', name:'Yılan', min:15, max:20, count:3},
+  {kind:'bear', name:'Ayı', min:20, max:25, count:3},
+  {kind:'spider', name:'Örümcek', min:25, max:30, count:3},
+  {kind:'bat', name:'Yarasa', min:30, max:35, count:3},
 ];
 function initMob(m) {
-  // Moblar tek tek haritaya saçılmaz: beşli slot kümeleri halinde kendi bölgelerinde doğar.
   const local = m.local !== undefined ? m.local : m.id;
-  const zone = MOB_ZONES[Math.min(MOB_ZONES.length-1, Math.floor(local / 5))];
-  const slot = local % 5;
-  const a = (slot / 5) * Math.PI * 2 + (Math.floor(local / 5) * 0.37);
-  const r = 2.8 + (slot % 2) * 1.5;
-  let x = zone.x + Math.cos(a) * r + rand(-0.7,0.7);
-  let z = zone.z + Math.sin(a) * r + rand(-0.7,0.7);
+  const speciesList = m.map === 'winter' ? WINTER_SPECIES : MAIN_SPECIES;
+  const slotSize = m.map === 'winter' ? 3 : 2;
+  const speciesIndex = Math.floor(local / slotSize) % speciesList.length;
+  const species = speciesList[speciesIndex];
+  const slot = local % slotSize;
+  const zone = MOB_ZONES[speciesIndex];
+  const a = (slot / species.count) * Math.PI * 2 + speciesIndex * 0.37;
+  const r = 3.5 + slot * 1.8;
+  const x = zone.x + Math.cos(a) * r + rand(-0.7,0.7);
+  const z = zone.z + Math.sin(a) * r + rand(-0.7,0.7);
   m.homeX = x; m.homeZ = z;
-  // 1. harita yeni oyuncular içindir: bölgeler ilerledikçe seviye artar.
-  // 2. haritanın mevcut 1-50 seviye dağılımı aynen korunur.
-  if (!m.kind) m.kind = Math.random() < 0.42 ? 'dog' : 'goblin';
-  if (m.map === 'main') {
-    const levelBands = [[1, 2], [3, 5], [6, 8], [9, 10]];
-    const band = levelBands[Math.min(levelBands.length - 1, Math.floor(local / 5))];
-    m.lvl = randInt(band[0], band[1]);
-  } else {
-    m.lvl = randInt(1, 50);
-  }
-  m.name = m.kind === 'dog' ? 'Köpek' : 'Goblin';
-  const speciesMult = m.kind === 'dog' ? 1.12 : 1;
-  m.maxHp = Math.round((42 + m.lvl * 34) * speciesMult);
-  m.hp = m.maxHp;
+  m.kind = species.kind; m.lvl = randInt(species.min, species.max); m.name = species.name;
+  const speciesMult = ({dog:1.12,crow:1.08,worm:0.9,snake:1.12,bear:1.5,spider:1.25,bat:1.18})[m.kind] || 1;
+  m.maxHp = Math.round((42 + m.lvl * 34) * speciesMult); m.hp = m.maxHp;
   m.x = x; m.z = z; m.tx = x; m.tz = z;
-  m.alive = true;
-  m.nextWander = 0;
-  m.lastAttack = 0;
+  m.alive = true; m.nextWander = 0; m.lastAttack = 0;
 }
-for (let i = 0; i < MOB_COUNT; i++) { const m = { id: i, map: 'main', local: i }; initMob(m); mobs.push(m); }
-
-// Tek boss: sunucu açıldıktan 60 saniye sonra doğar; öldürüldükten 60 saniye sonra yeniden gelir.
+for (let i = 0; i < MAIN_MOB_COUNT; i++) { const m = { id:i, map:'main', local:i }; initMob(m); mobs.push(m); }
 const boss = {
-  id: MOB_COUNT, map: 'winter', kind: 'boss', name: 'Kadim Muhafız', lvl: 50,
-  x: -35, z: -35, tx: -35, tz: -35, angle: Math.PI,
-  hp: 0, maxHp: 15000, alive: false, respawnAt: Date.now() + BOSS_RESPAWN_MS,
-  lastAttack: 0, nextSkillAt: 0, skill: null,
+  id: MAIN_MOB_COUNT, map:'winter', kind:'boss', name:'Kadim Muhafız', lvl:50,
+  x:-70,z:-70,tx:-70,tz:-70,angle:Math.PI,
+  hp:0,maxHp:15000,alive:false,respawnAt:Date.now()+BOSS_RESPAWN_MS,
+  lastAttack:0,nextSkillAt:0,skill:null,
 };
 mobs.push(boss);
-// Winter haritası: aynı mob türleri (goblin/köpek), kendi bölgelerinde. Dizi indeksi = mob id (boss'tan sonra gelir).
-for (let i = 0; i < MOB_COUNT; i++) { const m = { id: MOB_COUNT + 1 + i, map: 'winter', local: i }; initMob(m); mobs.push(m); }
+for (let i = 0; i < WINTER_MOB_COUNT; i++) { const m = { id:MAIN_MOB_COUNT+1+i, map:'winter', local:i }; initMob(m); mobs.push(m); }
 function initBoss(m, now) {
   m.x = -35; m.z = -35; m.tx = -35; m.tz = -35;
   m.hp = m.maxHp = 15000; m.lvl = 50; m.name = 'Kadim Muhafız';
@@ -1002,12 +1002,12 @@ function killMob(m, killer, now) {
     const share = partyShareList(killer, m);
     if (share) {
       partyReward(share, exp, coins, '🏆 Boss ödülü');
-      givePartyItem(share, makeItem(1, undefined, 3));          // Boss garantili efsanevi eşya bırakır (sıradaki kişiye).
+      givePartyItem(share, makeItem(1, undefined, 2, 2));
     } else {
       killer.coins += coins;
       gainExp(killer, exp);
-      giveItem(killer, makeItem(1, undefined, 3));
-      log(killer, `Boss ödülü: +${exp} EXP, +${coins} coin ve 1 Efsanevi eşya!`, '#ffd45c');
+      giveItem(killer, makeItem(1, undefined, 2, 2));
+      log(killer, `Boss ödülü: +${exp} EXP, +${coins} coin ve 1 Rare eşya!`, '#ffd45c');
     }
     return;
   }
@@ -1027,9 +1027,9 @@ function killMob(m, killer, now) {
   const roll = Math.random();
   if (roll < 0.25) drop(makePotion('hpPotion'));
   else if (roll < 0.45) drop(makePotion('mpPotion'));
-  const maxDropRarity = m.map === 'winter' ? 3 : 2; // 1. harita: en fazla mavi, 2. harita: sarı mümkün
-  if (Math.random() < 0.6) drop(makeItem(1, undefined, undefined, maxDropRarity));
-  if (m.map === 'winter' && Math.random() < 0.01) drop(makeRaptorItem());
+  const maxDropRarity = 2; // Her iki haritada da efsanevi kapalı
+  if (Math.random() < 0.6) drop(makeItem(1, undefined, undefined, maxDropRarity, m.map === 'winter'));
+  // Raptor (efsanevi) normal mob drop havuzunda kapalı.
   if (Math.random() < 0.12) drop(makeUpgradeSupply('upgradeScroll'));
   if (Math.random() < 0.035) drop(makeUpgradeSupply('protectionCharm'));
 }
