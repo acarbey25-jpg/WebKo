@@ -1,0 +1,165 @@
+/* WebKo klasik MMO teması: koyu taş panel + işlemeli altın çerçeve + köşe taşları */
+:root {
+  --gold: #f2cf7a; --gold-dim: #b8924a; --text: #eadfc4; --dim: #a89c84;
+  --gem: none;
+  --stone: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55 0 0 0 0 .5 0 0 0 0 .42 0 0 0 .16 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+  --frame: 0 0 0 1px #140d05, 0 0 0 3px #8a6524, 0 0 0 4px #d9ae58, 0 0 0 5px #1c1206, inset 0 0 0 1px #6b4f22, inset 0 0 26px rgba(0,0,0,.75), 0 10px 28px rgba(0,0,0,.6);
+}
+html, body, button, input, select { font-family: 'Alegreya Sans', 'Segoe UI', sans-serif; }
+h2, h3, #pfName, #questTitle, #targetBox b, #mapBanner, #minimapTitle, .inv-head b, #inspectHead h3, #bigBanner b, #dead, .gbar.xp span { font-family: 'Cinzel', Georgia, serif !important; }
+body { font-weight: 500; }
+body { color: var(--text); background: #17101f; }
+
+/* ---------- Ortak çerçeve ---------- */
+#chatBox, #log, #minimapBox, #inv, #inspectCard, .auth-card, .sell-card, .shop-card, .upgrade-card, #portalPanel,
+#partyPanel, #partyInvitePopup, #playerTargetBox, #targetBox, #gmPanel, #tooltip, #settingsPanel {
+  border: 1px solid #3b2a10 !important; border-radius: 8px !important; color: var(--text);
+  background: var(--stone), linear-gradient(160deg, rgba(48,43,38,.96), rgba(22,19,22,.96)) !important;
+  box-shadow: var(--frame) !important;
+}
+#chatBox::before, #minimapBox::before, #inv::before, #settingsPanel::before, .auth-card::before, .shop-card::before,
+.upgrade-card::before, .sell-card::before, #portalPanel::before, #tooltip::before, #targetBox::before, #playerTargetBox::before {
+  content: ''; position: absolute; inset: -12px; pointer-events: none; z-index: 5;
+  background: var(--gem) left top / 22px no-repeat, var(--gem) right top / 22px no-repeat,
+    var(--gem) left bottom / 22px no-repeat, var(--gem) right bottom / 22px no-repeat;
+}
+.auth-card, .sell-card, .shop-card, .upgrade-card { position: relative; }
+button { font-weight: 700; }
+.auth-card button, .shop-row button, .shop-close, .upgrade-card button, .sell-actions button, #gmSend, #gmToggle, #portalClose,
+#playerTargetBox button, #partyInvitePopup button, #settingsPanel button, #partyPanel .pp-head button, #chatChBtn {
+  border: 1px solid #d9ae58 !important; border-radius: 5px; color: #ffe7ad !important; cursor: pointer;
+  background: linear-gradient(#6b4c1f, #35230d) !important; box-shadow: 0 0 0 1px #1c1206, inset 0 1px 0 rgba(255,255,255,.18);
+}
+button:hover:not(:disabled) { filter: brightness(1.22); }
+.auth-card input, .auth-card select, .upgrade-card select, #chatInput, #gmCommand {
+  background: #120f12 !important; border: 1px solid #6b4f22 !important; color: var(--text) !important; border-radius: 5px;
+}
+h2, h3, .inv-head b, #inspectHead h3 { color: var(--gold) !important; text-shadow: 0 2px 3px #000; letter-spacing: 1px; }
+
+/* ---------- Oyuncu çerçevesi ---------- */
+#stats { position: fixed; left: 14px; top: 14px; width: 316px; height: 92px; padding: 0; background: none; z-index: 22; display: none; }
+#pfPortrait { position: absolute; left: 0; top: 2px; width: 86px; height: 86px; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 2;
+  background: radial-gradient(circle at 50% 35%, #46506e, #151420 75%);
+  box-shadow: 0 0 0 2px #140d05, 0 0 0 5px #9a742c, 0 0 0 6px #e5bc66, 0 0 0 8px #241707, inset 0 0 14px #000, 0 6px 16px #000a; }
+#pfPortrait img { width: 62px; height: 62px; }
+#pfPortrait::before { content: ''; position: absolute; inset: -14px; background: var(--gem) center top / 20px no-repeat, var(--gem) center bottom / 20px no-repeat; }
+#pfLvl { position: absolute; right: -6px; bottom: 0; min-width: 26px; height: 22px; padding: 0 3px; border-radius: 12px; background: #1c1409; border: 1px solid #d9ae58; color: var(--gold); font-weight: 800; font-size: 13px; line-height: 22px; text-align: center; }
+#pfBody { position: absolute; left: 76px; top: 4px; right: 0; padding-left: 20px; }
+#pfName { font-weight: 800; font-size: 15px; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pfSub { font-size: 12px; color: var(--dim); margin-top: 2px; white-space: nowrap; }
+.gbar { position: relative; height: 18px; margin-top: 5px; border-radius: 0 9px 9px 0; overflow: hidden; background: #141116;
+  box-shadow: 0 0 0 1px #140d05, 0 0 0 3px #a37b30, 0 0 0 4px #241707, inset 0 2px 6px #000; }
+.gbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left; transition: transform .15s; }
+.gbar span { position: relative; display: block; text-align: center; font-size: 12px; line-height: 18px; font-weight: 700; color: #fff; }
+.gbar.hp i { background: linear-gradient(#6fe04a, #2c9a14 55%, #17610a); }
+.gbar.mp i { background: linear-gradient(#5aa8ff, #1b55d8 55%, #0d2d86); }
+.gbar.xp i { background: linear-gradient(#d77dff, #8a22d0 55%, #4c0b7d); }
+
+/* ---------- Deneyim barı ---------- */
+#xpBar { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(560px, 46vw); z-index: 21; display: none; }
+#xpBar .gbar { margin: 0; height: 14px; border-radius: 3px; }
+#xpBar .gbar span { line-height: 14px; font-size: 11px; }
+#xpBar::before { content: ''; position: absolute; inset: -7px -20px; background: var(--gem) left center / 28px no-repeat, var(--gem) right center / 28px no-repeat; z-index: 2; pointer-events: none; }
+
+/* ---------- Skill bar ---------- */
+#skillbar { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); display: none; gap: 6px; padding: 8px 18px; z-index: 23; border-radius: 6px;
+  background: var(--stone), linear-gradient(#3a3028, #1a1517); box-shadow: var(--frame); }
+#skillbar::before { content: ''; position: absolute; inset: 0 -20px; background: var(--gem) left center / 34px no-repeat, var(--gem) right center / 34px no-repeat; pointer-events: none; }
+#skillbar .slot { width: 50px; height: 50px; border: 2px solid #c99d48; border-radius: 6px; background: #14100f; box-shadow: 0 0 0 1px #140d05, inset 0 0 8px #000; }
+#skillbar .slot img { width: 100%; height: 100%; pointer-events: none; }
+#skillbar .slot:hover { filter: brightness(1.25); }
+#skillbar .slot .key, #skillbar .slot .sub { z-index: 4; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#skillbar .slot .key { color: #ffe08a; font-size: 11px; }
+#skillbar .slot .sub { font-size: 10px; }
+#skillbar .sep { width: 2px; margin: 4px 3px; background: linear-gradient(transparent, #d9ae58, transparent); }
+@media (max-width: 1240px) { #skillbar { zoom: .82; } }
+@media (max-width: 900px) { #skillbar { zoom: .64; } }
+
+/* ---------- Sohbet / kayıt ---------- */
+#chatBox { width: 290px; height: 178px; left: 14px; bottom: 14px; overflow: visible; }
+#chatLog { min-height: 0; }
+#chatBar { border-radius: 0 0 7px 7px; }
+#log { left: 14px; bottom: 208px; width: 290px; height: 124px; opacity: .92; z-index: 19; }
+#log:empty { visibility: hidden; }
+
+/* ---------- Mini harita ---------- */
+#minimapBox { right: 16px; bottom: 16px; width: 178px; padding: 4px; overflow: visible; }
+#minimapHead { background: none; }
+#minimapTitle { color: var(--gold); }
+#minimap { border-radius: 4px; box-shadow: 0 0 0 1px #d9ae58; margin: 0 auto; }
+#minimapHome, #minimapToggle { background: #2a1d0b; }
+
+/* ---------- Hedef ---------- */
+#targetBox { top: 14px; min-width: 240px; padding: 8px 20px; }
+#targetBox b { color: var(--gold); }
+#targetBox .gbar { border-radius: 3px; }
+#targetBox .gbar.hp i { background: linear-gradient(#ff7a62, #c0241a 55%, #6c0d08); }
+#playerTargetBox { top: 14px; }
+#playerTargetName { color: var(--gold); font-weight: 800; }
+
+/* ---------- Envanter ---------- */
+#inv, #inspectCard { width: 320px; }
+#inv { top: 100px; right: 26px; padding: 12px; }
+.inv-head { cursor: move; }
+#eqGrid, #inspectEqGrid { grid-template-columns: repeat(3, 48px); grid-auto-rows: 48px; gap: 5px; }
+#bagGrid, #inspectBagGrid { grid-template-columns: repeat(6, 48px); grid-auto-rows: 48px; gap: 5px; }
+.islot { width: 48px; height: 48px; border: 2px solid #4d3a1c; border-radius: 5px; background: #161315; box-shadow: inset 0 0 10px #000; }
+.islot img { width: 40px; height: 40px; pointer-events: none; }
+.islot.full { cursor: pointer; }
+.islot.full:hover { filter: brightness(1.3); }
+.islot .n { position: absolute; right: 2px; bottom: 0; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000, 0 0 3px #000; pointer-events: none; }
+.islot .ph { color: #6f6452; }
+#tooltip { max-width: 250px; padding: 10px 12px; font-size: 13px; }
+.tt-head { display: flex; gap: 9px; align-items: center; margin-bottom: 6px; }
+.tt-head img { width: 40px; height: 40px; border: 2px solid; border-radius: 5px; background: #161315; }
+
+/* ---------- Giriş ekranı ---------- */
+#authScreen { background-size: cover !important; background-position: center bottom !important; }
+.auth-card h2 { text-align: center; font-size: 34px; margin: 0 0 6px; letter-spacing: 4px; }
+.char-row { background: rgba(10,8,10,.6); border-color: #6b4f22; }
+#mapBanner { background: linear-gradient(90deg, transparent, rgba(25,16,30,.9) 20% 80%, transparent); color: var(--gold); border-radius: 0; font-family: inherit; top: 124px; white-space: nowrap; }
+
+/* ---------- Sağ üst düğmeler / ayarlar ---------- */
+#fpsMeter { top: 14px; right: 94px; min-width: 66px; padding: 5px 8px; text-align: center; background: rgba(20,14,24,.8); border-color: #6b4f22; }
+#fpsToggle, #layoutBtn, #settingsBtn { position: fixed; top: 14px; width: 28px; height: 28px; z-index: 31; padding: 0; border: 1px solid #d9ae58; border-radius: 6px; background: #241a0c; color: var(--gold); cursor: pointer; }
+#settingsBtn { right: 14px; } #layoutBtn { right: 48px; } #fpsToggle { right: 170px; }
+#settingsPanel { position: fixed; right: 18px; top: 58px; z-index: 70; width: 232px; padding: 14px; display: none; font-size: 14px; }
+#settingsPanel b { display: block; color: var(--gold); margin: 8px 0 5px; }
+#settingsPanel b:first-child { margin-top: 0; }
+#settingsPanel .row { display: flex; gap: 5px; }
+#settingsPanel button { flex: 1; padding: 6px 4px; font-size: 12px; }
+#settingsPanel button.on { background: linear-gradient(#c99d48, #7a581e) !important; color: #1b1004 !important; }
+
+/* ---------- Arayüz düzenleme modu ---------- */
+#editHint { position: fixed; top: 42%; left: 50%; transform: translateX(-50%); z-index: 66; display: none; padding: 10px 20px; border: 1px solid #d9ae58; border-radius: 8px; background: rgba(20,14,24,.94); color: var(--gold); text-align: center; }
+body.editing #editHint { display: block; }
+body.editing .movable { outline: 2px dashed #7fe3ff; outline-offset: 10px; cursor: move; touch-action: none; }
+body.editing .movable * { pointer-events: none !important; }
+body.editing #xpBar, body.editing #skillbar { pointer-events: auto; }
+body.editing #log { visibility: visible; }
+body.editing #partyPanel { display: block !important; min-height: 60px; }
+
+/* ---------- Dikey skill bar ---------- */
+body.bar-vertical #skillbar { flex-direction: column; left: auto; top: auto; right: 214px; bottom: 16px; transform: none; padding: 16px 8px; gap: 4px; zoom: 1; }
+body.bar-vertical #skillbar .slot { width: 42px; height: 42px; flex: none; }
+body.bar-vertical #skillbar .sep { width: auto; height: 2px; margin: 2px 4px; background: linear-gradient(90deg, transparent, #d9ae58, transparent); }
+body.bar-vertical #skillbar::before { inset: -17px 0; background: var(--gem) center top / 30px no-repeat, var(--gem) center bottom / 30px no-repeat; }
+@media (max-height: 620px) { body.bar-vertical #skillbar { zoom: .8; } }
+
+/* ---------- Görev, kutlama, ölüm ---------- */
+#quest { position: fixed; left: 14px; top: 122px; width: 232px; display: none; z-index: 18; padding: 9px 13px 10px; border-left: 3px solid #d9ae58; border-radius: 0 8px 8px 0; background: linear-gradient(90deg, rgba(20,14,26,.9), rgba(20,14,26,.45)); font-size: 13px; }
+#questTitle { color: var(--gold); font-weight: 700; font-size: 13px; margin-bottom: 3px; }
+#quest .gbar { height: 7px; margin: 6px 0; border-radius: 3px; }
+#questReward { color: var(--dim); font-size: 12px; }
+#bigBanner { position: fixed; left: 0; right: 0; top: 24%; z-index: 40; text-align: center; pointer-events: none; opacity: 0; }
+#bigBanner b { display: block; font-size: 46px; font-weight: 900; color: #ffe29a; text-shadow: 0 0 24px #ff9d2e, 0 3px 4px #000; letter-spacing: 3px; }
+#bigBanner span { font-size: 18px; text-shadow: 0 2px 4px #000; }
+#bigBanner.show { animation: bigBanner 2.6s ease-out; }
+@keyframes bigBanner { 0% { opacity: 0; transform: scale(1.5); } 12% { opacity: 1; transform: scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24px); } }
+#dead { top: 34%; font-size: 54px; letter-spacing: 8px; text-shadow: 0 0 30px #a00, 0 4px 6px #000; z-index: 40; }
+
+/* ---------- Atmosfer ---------- */
+#vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse at 50% 55%, transparent 52%, rgba(14,8,26,.62) 100%), linear-gradient(rgba(70,45,110,.30), transparent 30%); }
+#netLost { position: fixed; inset: 0; z-index: 300; display: none; flex-direction: column; gap: 14px; align-items: center; justify-content: center; background: rgba(10,6,16,.82); color: var(--gold); font-size: 22px; }
+#netLost button { padding: 10px 24px; border: 1px solid #d9ae58; border-radius: 6px; background: #4a3416; color: #ffe7ad; cursor: pointer; font-size: 16px; }
