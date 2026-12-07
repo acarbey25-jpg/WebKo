@@ -193,7 +193,7 @@ function eskiArayuz(list) {
 <div id="stats" class="panel">...</div>
 <div id="quest"><div id="questTitle"></div><div id="questText"></div><div class="gbar xp"><i id="questFill"></i></div><div id="questReward"></div></div>
 <div id="bigBanner"></div>
-<div hidden><div id="xpBar"></div></div>
+<div hidden><div id="xpBar"></div><img id="pfIcon" alt=""><div id="pfPortrait"></div><div id="pfBody"></div><div id="pfName"></div><div id="pfSub"></div><div id="pfLvl"></div><div id="pfHp"></div><div id="pfHpT"></div><div id="pfMp"></div><div id="pfMpT"></div><div id="xpFill"></div><div id="xpText"></div></div>
 <button id="layoutBtn" type="button" title="Arayüzü taşı (skill bar, harita...)">✥</button><button id="settingsBtn" type="button" title="Ayarlar">⚙</button>
 <div id="settingsPanel"></div><div id="editHint">Panelleri sürükleyip istediğin yere bırak.<br>Bitirince sağ üstteki ✔ düğmesine bas.</div>
 <div id="netLost"><div>Sunucu bağlantısı koptu</div><button type="button" onclick="location.reload()">Yeniden bağlan</button></div>
@@ -2221,6 +2221,11 @@ function updateCooldownHud(s) {
     text.textContent = remaining > 0 ? (remaining > 1000 ? Math.ceil(remaining / 1000) : (remaining / 1000).toFixed(1)) : '';
   });
 }
+// DOM'a yalnızca değer değiştiğinde yazılır (saniyede 20 durum mesajı geliyor).
+const hudCache = {};
+function setText(id, v) { if (hudCache['t' + id] !== v) { hudCache['t' + id] = v; const el = $(id); if (el) el.textContent = v; } }
+function setFill(id, v, max) { const r = Math.max(0, Math.min(1, v / Math.max(1, max))); if (hudCache['f' + id] !== r) { hudCache['f' + id] = r; const el = $(id); if (el) el.style.transform = `scaleX(${r})`; } }
+function setIcon(el, src) { const img = el && el.querySelector('img'); if (img && img.getAttribute('src') !== src) img.src = src; }
 function updateHud() {
   if (!myState) return;
   const s = myState;
