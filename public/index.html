@@ -388,7 +388,8 @@ for (const [ix,iz,ir] of [[-14,12,4.2],[18,6,3.4],[-6,-34,4.8],[40,-30,3.6]]) {
 }
 
 // Mob bölgeleri sunucudakiyle aynı (kar ağaçları bu alanlardan uzak durur)
-const WINTER_ZONES = [{x:-58,z:-30},{x:0,z:-62},{x:58,z:-30},{x:58,z:42}];
+// Mob slotları server.js ile aynı; çevre süsleri bu yürünebilir alanları boş bırakır.
+const WINTER_ZONES = [{x:-34,z:-30},{x:-12,z:-38},{x:12,z:-38},{x:34,z:-30},{x:36,z:0},{x:30,z:24},{x:-30,z:24},{x:-36,z:0}];
 const winterClear = (x,z) => Math.hypot(x,z-38) < 12.5 || WINTER_ZONES.some(zn => Math.hypot(x-zn.x,z-zn.z) < 9);
 
 // Karlı çam ormanı (InstancedMesh)
