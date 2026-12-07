@@ -2756,7 +2756,7 @@ function getGroundAim(clientX, clientY) {
   if (!hit || !myState) return null;
   const px = Number(myState.x), pz = Number(myState.z);
   const dx = hit.point.x-px, dz = hit.point.z-pz, d = Math.hypot(dx,dz);
-  const maxR = 7;
+  const maxR = 10;
   const scale = d > maxR ? maxR/d : 1;
   return {x:THREE.MathUtils.clamp(px+dx*scale,-49.5,49.5), z:THREE.MathUtils.clamp(pz+dz*scale,-49.5,49.5)};
 }
