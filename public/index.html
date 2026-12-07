@@ -2398,8 +2398,25 @@ let selectedClass = 'warrior';
 function authMessage(text, error=true){ $('authMsg').textContent=text||''; $('authMsg').style.color=error?'#ffb4a8':'#a8e6b0'; }
 function showCharacters(data){
   $('authCard').innerHTML = `<h2>Karakter Seçimi</h2><div style="color:#b9c6d3">Hesap: ${data.username}</div><div id="charList"></div><hr style="border-color:#394653"><h3>Yeni karakter oluştur</h3><label>Karakter adı</label><input id="charName" maxlength="16" placeholder="Örn. AcarBey"><label>Sınıf</label><select id="charClass"><option value="warrior">Savaşçı · Çift Balta</option><option value="archer">Okçu · Yay</option><option value="priest">Rahip · Kalkan / Şifacı</option><option value="mage">Büyücü · Asa / Ateş büyüleri</option></select><button id="createCharBtn">Karakter Oluştur</button><div id="authMsg"></div><button class="secondary" id="backLoginBtn">Hesaptan çık</button>`;
-  const list=$('charList'); if(!data.characters.length) list.innerHTML='<p>Henüz karakterin yok. İlk karakterini oluştur.</p>';
-  data.characters.forEach(c=>{const row=document.createElement('div');row.className='char-row';const label=document.createElement('div');label.innerHTML=`<b>${c.name}</b><br><small>${classLabel(c.classType)} · Lv ${c.lvl||1}</small>`;const btn=document.createElement('button');btn.textContent='Oyuna Gir';btn.onclick=()=>ws.send(JSON.stringify({t:'selectCharacter',characterId:c.id}));row.append(label,btn);list.appendChild(row);});
+  const list=$('charList');
+  if(!data.characters.length) list.innerHTML='<p>Henüz karakterin yok. İlk karakterini oluştur.</p>';
+  data.characters.forEach(c=>{
+    const row=document.createElement('div'); row.className='char-row';
+    const label=document.createElement('div');
+    label.innerHTML=`<b>${c.name}</b><br><small>${classLabel(c.classType)} · Lv ${c.lvl||1}</small>`;
+    const actions=document.createElement('div');
+    actions.style.display='flex'; actions.style.gap='6px'; actions.style.flexWrap='wrap';
+    const btn=document.createElement('button'); btn.textContent='Oyuna Gir';
+    btn.onclick=()=>ws.send(JSON.stringify({t:'selectCharacter',characterId:c.id}));
+    const del=document.createElement('button'); del.textContent='Sil'; del.className='secondary';
+    del.style.background='#6b2929'; del.style.borderColor='#b45b5b';
+    del.onclick=()=>{
+      if(!confirm(`${c.name} karakterini kalıcı olarak silmek istiyor musun? Bu işlem geri alınamaz.`)) return;
+      ws.send(JSON.stringify({t:'deleteCharacter',characterId:c.id}));
+    };
+    actions.append(btn,del); row.append(label,actions); list.appendChild(row);
+  });
+  if (data.message) authMessage(data.message, false);
   $('createCharBtn').onclick=()=>ws.send(JSON.stringify({t:'createCharacter',name:$('charName').value,classType:$('charClass').value}));
   $('backLoginBtn').onclick=()=>{location.reload();};
 }
