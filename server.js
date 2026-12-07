@@ -291,6 +291,25 @@ function botItemScore(item) {
   const u = (k) => upgradedStat(item[k], item.plus);
   return u('atk')*2 + u('def')*1.6 + u('hp')*0.035 + u('mp')*0.025;
 }
+// Potansiyel karşılaştırma: +0 gelen mavi eşya, +5 sıradan eşyaya karşı da aynı seviyede denenir.
+// Ref seviye = iki eşyanın en yüksek +'sı (en fazla BOT_REF_PLUS). Böylece yüksek +'lı (7-8) eşyayı atmaz.
+const BOT_REF_PLUS = 6, BOT_SWAP_MARGIN = 1.10;
+function botScoreAt(item, plus) {
+  if (!item || !SLOTS_FOR[item.type]) return -1;
+  const u = (k) => upgradedStat(item[k], plus);
+  return u('atk')*2 + u('def')*1.6 + u('hp')*0.035 + u('mp')*0.025;
+}
+function botRefPlus(items) {
+  return Math.min(BOT_REF_PLUS, Math.max(0, ...items.filter(Boolean).map(it => Number(it.plus) || 0)));
+}
+// Bir eşyanın karşılaştırmadaki değeri: kendi + seviyesi ile referans seviyeden büyük olanı.
+function botValue(item, ref) { return botScoreAt(item, Math.max(Number(item.plus) || 0, ref)); }
+// yeni eşya eskisinden anlamlı biçimde iyi mi? (eski yoksa kullanılabilir olması yeter)
+function botBetter(newIt, oldIt) {
+  if (!oldIt) return botScoreAt(newIt, Number(newIt.plus) || 0) >= 0;
+  const ref = botRefPlus([newIt, oldIt]);
+  return botValue(newIt, ref) > botValue(oldIt, ref) * BOT_SWAP_MARGIN;
+}
 function botCanUse(bot, item) {
   if (!item || !SLOTS_FOR[item.type]) return false;
   if (!weaponClassOk(bot.classType, item.type)) return false;
@@ -305,12 +324,14 @@ function botWeaponPass(bot) {
     const carried = [];
     bot.bag.forEach((it, idx) => { if (it && botCanUse(bot, it) && ['weapon','raptor'].includes(it.type)) carried.push({ it, idx }); });
     for (const slot of ['weaponL','weaponR']) { const it = bot.equip[slot]; if (it && botCanUse(bot, it)) carried.push({ it, idx: -1, slot }); }
-    const byScore = (a, b) => botItemScore(b.it) - botItemScore(a.it);
+    const ref = botRefPlus(carried.map(c => c.it));
+    const sc = (it) => botValue(it, ref);
+    const byScore = (a, b) => sc(b.it) - sc(a.it);
     const raptors = carried.filter(c => c.it.type === 'raptor').sort(byScore);
     const axes = carried.filter(c => c.it.type === 'weapon').sort(byScore);
     const topAxes = axes.slice(0, 2);
-    const axeSum = topAxes.reduce((n, c) => n + botItemScore(c.it), 0);
-    const raptorScore = raptors.length ? botItemScore(raptors[0].it) : 0;
+    const axeSum = topAxes.reduce((n, c) => n + sc(c.it), 0);
+    const raptorScore = raptors.length ? sc(raptors[0].it) : 0;
     if (raptors.length && raptorScore > axeSum) {
       if (raptors[0].idx < 0) return;                    // en iyi Raptor zaten takılı
       equipItem(bot, raptors[0].idx);
@@ -334,11 +355,11 @@ function botAutoEquip(bot) {
       const item = bot.bag[i];
       if (!item || !botCanUse(bot, item) || ['weapon','raptor'].includes(item.type)) continue;
       let bestSlot = null, bestOld = Infinity;
-      for (const slot of SLOTS_FOR[item.type]) {
+      for (const slot of SLOTS_FOR[item.type]) {      // iki slotluysa en zayıf olanın yerine geçer
         const old = bot.equip[slot] ? botItemScore(bot.equip[slot]) : -1;
         if (old < bestOld) { bestOld = old; bestSlot = slot; }
       }
-      if (bestSlot && botItemScore(item) > bestOld) {
+      if (bestSlot && botBetter(item, bot.equip[bestSlot])) {
         const name = item.name;
         equipItem(bot, i, bestSlot);
         log(bot, `🤖 Daha güçlü eşya kuşanıldı: ${name}`, '#7ee7d8');
