@@ -129,19 +129,20 @@ const TYPE_NAMES = {
 const EXTRA_UNIT = { atk: 1.5, def: 1.5, hp: 6, mp: 5 };
 let nextItemUid = 1;
 
-function rollRarity() {
-  // Mob seviyesi item nadirliğini veya gücünü etkilemez.
+function rollRarity(maxRarity = 3) {
+  // Ana haritada efsanevi (sarı) eşya düşmez; kış/2. haritada düşebilir.
   const r = Math.random();
-  if (r < 0.02) return 3;       // Legend: %2
-  if (r < 0.10) return 2;       // Rare: %8
-  if (r < 0.35) return 1;       // Uncommon: %25
-  return 0;                     // Common: %65
+  if (maxRarity >= 3 && r < 0.02) return 3; // Legend: %2 (yalnızca 2. harita)
+  if (r < 0.10) return 2;
+  if (r < 0.35) return 1;
+  return 0;
 }
 
-function makeItem(_mobLevel, forcedType, forcedRarity) {
-  const types = Object.keys(BASE_STATS).filter(t => !['bow', 'crossbow', 'raptor', 'staff', 'shield'].includes(t));
+function makeItem(_mobLevel, forcedType, forcedRarity, maxRarity = 3) {
+  // Tüm normal ekipman türleri drop havuzunda: 4 job silahları/kalkanları da düşebilir.
+  const types = Object.keys(BASE_STATS).filter(t => t !== 'raptor');
   const type = forcedType || types[Math.floor(Math.random() * types.length)];
-  const rarity = forcedRarity !== undefined ? forcedRarity : rollRarity();
+  const rarity = forcedRarity !== undefined ? forcedRarity : rollRarity(maxRarity);
   const scale = RARITY_MULT[rarity];
   const item = { uid: nextItemUid++, type, rarity, plus: 0, atk: 0, def: 0, hp: 0, mp: 0 };
   for (const [stat, base] of Object.entries(BASE_STATS[type])) {
@@ -1025,8 +1026,9 @@ function killMob(m, killer, now) {
   const roll = Math.random();
   if (roll < 0.25) drop(makePotion('hpPotion'));
   else if (roll < 0.45) drop(makePotion('mpPotion'));
-  if (Math.random() < 0.6) drop(makeItem(1));
-  if (Math.random() < 0.01) drop(makeRaptorItem());
+  const maxDropRarity = m.map === 'winter' ? 3 : 2; // 1. harita: en fazla mavi, 2. harita: sarı mümkün
+  if (Math.random() < 0.6) drop(makeItem(1, undefined, undefined, maxDropRarity));
+  if (m.map === 'winter' && Math.random() < 0.01) drop(makeRaptorItem());
   if (Math.random() < 0.12) drop(makeUpgradeSupply('upgradeScroll'));
   if (Math.random() < 0.035) drop(makeUpgradeSupply('protectionCharm'));
 }
