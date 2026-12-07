@@ -1897,7 +1897,7 @@ setInterval(() => {
       weap: [p.equip.weaponL ? p.equip.weaponL.rarity : -1, p.equip.weaponR ? p.equip.weaponR.rarity : -1],
       weapPlus: [p.equip.weaponL ? (Number(p.equip.weaponL.plus) || 0) : 0, p.equip.weaponR ? (Number(p.equip.weaponR.plus) || 0) : 0],
       weapType: [p.equip.weaponL ? p.equip.weaponL.type : null, p.equip.weaponR ? p.equip.weaponR.type : null],
-      armor: { chest:p.equip.chest ? p.equip.chest.rarity : -1, arms:p.equip.arms ? p.equip.arms.rarity : -1, legs:p.equip.legs ? p.equip.legs.rarity : -1, feet:p.equip.feet ? p.equip.feet.rarity : -1 },
+      armor: { chest:p.equip.chest ? p.equip.chest.rarity : -1, arms:p.equip.arms ? p.equip.arms.rarity : -1, legs:p.equip.legs ? p.equip.legs.rarity : -1, feet:p.equip.feet ? p.equip.feet.rarity : -1, head:p.equip.head ? p.equip.head.rarity : -1 },
     })),
     mobs: mobs.filter((m) => m.map === mapId).map((m) => ({
       id: m.id, kind: m.kind, x: m.x, z: m.z, hp: Math.max(0, Math.round(m.hp)),
