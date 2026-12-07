@@ -101,7 +101,7 @@ const ALL_WEAPON_TYPES = ['weapon', 'raptor', 'bow', 'crossbow', 'staff', 'shiel
 const weaponClassOk = (cls, type) => !ALL_WEAPON_TYPES.includes(type) || (CLASS_WEAPONS[cls] || []).includes(type);
 const ALL_SLOTS = ['weaponL', 'weaponR', 'head', 'arms', 'chest', 'legs', 'feet',
   'ring1', 'ring2', 'earring1', 'earring2', 'necklace', 'belt'];
-
+ 
 // Türe göre temel statlar: yalnızca nadirlik kalitesi belirler; mob/karakter seviyesi item gücünü etkilemez.
 const BASE_STATS = {
   weapon: { atk: 3 }, raptor: { atk: 7.5 }, bow: { atk: 2.5 }, crossbow: { atk: 3.2 }, staff: { atk: 4.2, mp: 4 }, shield: { def: 4, hp: 8 },
