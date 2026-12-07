@@ -865,9 +865,19 @@ function buildHuman(color, classType = 'warrior') {
     hc.add(ew, ep, brow, ear);
   }
   // Saç: kafanın üstünü ve arkasını örten kep + topuz (alın açık kalsın diye geriye yatık)
+  const hairGrp = new THREE.Group(); hc.add(hairGrp); P.hairGrp = hairGrp;
   const cap = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.08, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hair);
-  cap.scale.set(0.95, 1.1, 1.04); cap.position.set(0, HR * 0.05, -HR * 0.06); cap.rotation.x = -0.45; hc.add(cap);
-  const bun = sphM(HR * 0.42, hair, 1, 1, 0.9); bun.position.set(0, HR * 0.35, -HR * 0.95); hc.add(bun);
+  cap.scale.set(0.95, 1.1, 1.04); cap.position.set(0, HR * 0.05, -HR * 0.06); cap.rotation.x = -0.45; hairGrp.add(cap);
+  const bun = sphM(HR * 0.42, hair, 1, 1, 0.9); bun.position.set(0, HR * 0.35, -HR * 0.95); hairGrp.add(bun);
+  // Tam kafa miğfer: kafayı tamamen kaplar, rengi takılı kaskın nadirliğine göre boyanır (index: applyHelmet)
+  const helmMat = M(0x8a8f99), visorMat = M(0x14100e);
+  const helm = new THREE.Group(); helm.visible = false; hc.add(helm);
+  const shell = sphM(HR * 1.17, helmMat, 0.98, 1.12, 1.1); shell.position.y = HR * 0.02; helm.add(shell);
+  const neckRim = cylM(HR * 0.98, HR * 1.04, HR * 0.16, helmMat, 14); neckRim.position.y = -HR * 0.92; helm.add(neckRim);
+  const visor = boxM(HR * 1.15, HR * 0.17, HR * 0.3, visorMat); visor.position.set(0, HR * 0.1, HR * 1.08); helm.add(visor);
+  const nasal = boxM(HR * 0.14, HR * 0.8, HR * 0.14, helmMat); nasal.position.set(0, -HR * 0.2, HR * 1.2); helm.add(nasal);
+  const crest = boxM(HR * 0.14, HR * 0.3, HR * 1.55, helmMat); crest.position.set(0, HR * 1.18, -HR * 0.05); helm.add(crest);
+  P.helm = helm; P.helmMat = helmMat;
 
   // Sınıfa göre silah modeli
   const wood = M(0x5a3a1c);
@@ -2876,7 +2886,7 @@ ws.onmessage = (ev) => {
       // Zırh parçaları, takılı eşyanın nadirlik rengine göre boyanır.
       if (p.armor) {
         if (e.glbOutfitU) setArcherOutfitTint(e, p.armor);
-        const armorKey = ['chest','arms','legs','feet'].map(k => p.armor[k] ?? -1).join(',');
+        const armorKey = ['chest','arms','legs','feet','head'].map(k => p.armor[k] ?? -1).join(',');
         if (e.armorShown !== armorKey) {
           e.armorShown = armorKey;
           const armorParts = [
@@ -2886,6 +2896,15 @@ ws.onmessage = (ev) => {
             ['legs', e.parts.mm.legs, e.parts.baseArmorColors.legs],
             ['feet', e.parts.mm.boot, e.parts.baseArmorColors.feet],
           ];
+          if (e.parts.helm) {   // kafalık: takılıysa miğfer görünür ve nadirlik rengine boyanır, saç gizlenir
+            const hr = p.armor.head ?? -1, on = hr >= 0 && !!RARITY[hr];
+            e.parts.helm.visible = on;
+            if (e.parts.hairGrp) e.parts.hairGrp.visible = !on;
+            if (on) {
+              e.parts.helmMat.color.setHex(RARITY[hr].hex);
+              e.parts.helmMat.emissive.setHex(hr === 3 ? 0x554000 : hr === 2 ? 0x071b42 : hr === 0 ? 0x062512 : 0);
+            }
+          }
           for (const [slot, material, baseHex] of armorParts) {
             const rarity = p.armor[slot] ?? -1;
             material.color.setHex(rarity >= 0 && RARITY[rarity] ? RARITY[rarity].hex : baseHex);
