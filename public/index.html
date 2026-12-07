@@ -156,40 +156,6 @@
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Cinzel:wght@700;900&display=swap">
 <link rel="stylesheet" href="/ui/theme.css">
-<style id="knight-ui-overrides">
-  :root { --ko-gold:#c7a45a; --ko-gold-hi:#f3d98c; --ko-dark:#11151b; --ko-panel:rgba(15,18,24,.94); }
-  body { font-family:'Alegreya Sans',serif; }
-  #stats { left:12px!important; top:12px!important; width:292px!important; min-height:78px; box-sizing:border-box; padding:9px 12px 9px 84px!important; border:2px solid #9e7b37; border-radius:7px!important; background:linear-gradient(115deg,rgba(9,12,18,.97),rgba(38,34,29,.94))!important; box-shadow:0 0 0 1px #17120b,0 5px 18px #000b,inset 0 0 14px #0009; }
-  #pfPortrait { left:8px!important; top:7px!important; border:2px solid var(--ko-gold)!important; box-shadow:0 0 0 3px #17130d,0 0 12px #d5ad55!important; }
-  #pfName { color:#f0d38b!important; font-family:Cinzel,serif!important; font-weight:900; letter-spacing:.7px; }
-  #pfSub { color:#c6b99e!important; }
-  #stats .gbar { height:13px!important; border:1px solid #8e733c!important; border-radius:2px!important; background:#090b10!important; box-shadow:inset 0 1px 4px #000; }
-  #stats .gbar span { font-size:10px!important; font-weight:800; }
-  #skillbar { bottom:13px!important; left:50%!important; transform:translateX(-50%)!important; gap:7px!important; padding:9px 13px!important; border:2px solid #a98543; border-radius:6px!important; background:linear-gradient(180deg,rgba(45,39,29,.97),rgba(9,12,17,.98))!important; box-shadow:0 0 0 2px #15100a,0 7px 22px #000c,inset 0 1px 0 #f4d99455; }
-  #skillbar .slot { width:52px!important; height:52px!important; box-sizing:border-box; border:2px solid #9e8148!important; border-radius:3px!important; background:linear-gradient(145deg,#34312b,#10141a)!important; box-shadow:inset 0 0 0 1px #08090b,0 2px 5px #000a; }
-  #skillbar .slot:hover { border-color:#f2d58a!important; box-shadow:0 0 12px #d6ad55aa,inset 0 0 0 1px #f2d58a; }
-  #skillbar .slot .key { top:2px!important; left:5px!important; color:#f7df9e!important; font:bold 12px Cinzel,serif!important; text-shadow:0 1px 3px #000; }
-  #skillbar .slot img { max-width:37px; max-height:37px; object-fit:contain; }
-  #skillbar .slot.cast { animation:skillCast .24s ease-out; }
-  #inv { top:72px!important; right:16px!important; border:2px solid #a98543!important; border-radius:5px!important; background:linear-gradient(145deg,rgba(35,32,28,.98),rgba(10,13,18,.98))!important; box-shadow:0 0 0 2px #15100a,0 10px 32px #000c,inset 0 0 18px #0008!important; }
-  .inv-head b { color:#f0d38b; font:900 16px Cinzel,serif; letter-spacing:1px; }
-  .islot { border:1px solid #92753e!important; border-radius:2px!important; background:linear-gradient(145deg,#25231f,#0c1016)!important; box-shadow:inset 0 0 0 1px #08090b,0 1px 3px #000; }
-  .islot:hover { border-color:#f1d58a!important; }
-  #chatBox { left:12px!important; bottom:12px!important; width:330px!important; height:174px!important; border:2px solid #92743b!important; border-radius:5px!important; background:linear-gradient(145deg,rgba(19,22,28,.94),rgba(7,10,14,.92))!important; box-shadow:0 0 0 2px #17120b,0 5px 18px #000b!important; }
-  #chatLog { font-family:'Alegreya Sans',serif!important; font-size:13px!important; }
-  #chatBar { background:rgba(0,0,0,.7)!important; border-top:1px solid #70582e; }
-  #chatChBtn,#chatInput { border-radius:2px!important; border-color:#8f7139!important; }
-  #chatChBtn { background:linear-gradient(#554326,#211b13)!important; color:#f1d38b!important; }
-  #chatInput { background:#0b0e13!important; }
-  #xpBar { filter:drop-shadow(0 2px 5px #000); }
-  #xpBar .gbar { border:1px solid #b18c46!important; border-radius:2px!important; background:#101116!important; }
-  #minimapBox { border:2px solid #a98543!important; border-radius:4px!important; background:rgba(12,16,20,.95)!important; box-shadow:0 0 0 2px #17120b,0 6px 18px #000b!important; }
-  #minimapHead { background:linear-gradient(90deg,#43351e,#17191d)!important; color:#f0d38b!important; }
-  #fpsMeter { top:10px!important; right:84px!important; border:1px solid #8f7139!important; border-radius:3px!important; background:rgba(8,12,16,.9)!important; }
-  #layoutBtn,#settingsBtn { border:1px solid #a98543!important; border-radius:3px!important; background:linear-gradient(#514126,#17191d)!important; color:#f3d98c!important; box-shadow:0 2px 8px #0009; }
-  #targetBox { border:1px solid #a98543!important; border-radius:3px!important; background:rgba(12,15,20,.94)!important; color:#f2d58d!important; }
-  @media(max-width:700px) { #stats { transform:scale(.82); transform-origin:top left; } #chatBox { width:min(290px,44vw)!important; height:145px!important; } #skillbar { gap:4px!important; padding:6px 8px!important; } #skillbar .slot { width:44px!important; height:44px!important; } #inv { transform:scale(.86); transform-origin:top right; } }
-</style>
 </head>
 <body>
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
@@ -215,6 +181,15 @@
   <div class="slot" id="slot2"><span class="key">2</span><img alt="" draggable="false"><span class="sub" id="cnt2"></span><div class="cd"></div><span class="cdText"></span></div>
   <div class="slot" id="slot3"><span class="key">3</span><img alt="" draggable="false"><span class="sub" id="cnt3"></span><div class="cd"></div><span class="cdText"></span></div>
   <div class="slot" id="slot4"><span class="key">4</span><img alt="" draggable="false"><span class="sub"></span><div class="cd"></div><span class="cdText"></span></div>
+  <div class="sep"></div>
+  <div class="slot" data-act="dash" title="Atılma (Shift)"><span class="key">⇧</span><img alt="" draggable="false"></div>
+  <div class="slot" data-act="target" title="En yakın hedef"><span class="key">Z</span><img alt="" draggable="false"></div>
+  <div class="slot" data-act="chase" title="Hedefe koş ve vur"><span class="key">R</span><img alt="" draggable="false"></div>
+  <div class="sep"></div>
+  <div class="slot" data-act="inv" title="Envanter"><span class="key">I</span><img alt="" draggable="false"></div>
+  <div class="slot" data-act="map" title="Harita aç/kapat"><span class="key">M</span><img alt="" draggable="false"></div>
+  <div class="slot" data-act="home" title="Başlangıca ışınlan"><span class="key"></span><img alt="" draggable="false"></div>
+  <div class="slot" data-act="settings" title="Ayarlar"><span class="key"></span><img alt="" draggable="false"></div>
 </div>
 <div id="inv">
   <div class="inv-head"><b>Envanter</b><span>💰 <span id="invCoins">0</span></span><span class="x" id="invClose">✕</span></div>
