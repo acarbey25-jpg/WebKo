@@ -33,10 +33,15 @@ const safeDistance = (x, z) => Math.hypot(x - TOWN_X, z - TOWN_Z);
 // ---------- Haritalar ----------
 // main: ana ada, winter: kar haritası. Her haritanın kendi güvenli bölgesi ve teleport kapısı vardır.
 const MAPS = {
-  main:   { id:'main',   name:'1. Harita · Başlangıç Bölgesi', safeX:0, safeZ:38, safeR:10, portal:{x:7,z:34}, arrive:{x:7,z:37} },
-  winter: { id:'winter', name:'2. Harita · Kış Toprakları', safeX:0, safeZ:38, safeR:8,  portal:{x:0,z:33.5}, arrive:{x:0,z:37} },
+  main:   { id:'main',   name:'Diril', safeX:0, safeZ:38, safeR:10, portal:{x:7,z:34}, arrive:{x:7,z:37} },
+  winter: { id:'winter', name:'Buzul', safeX:0, safeZ:38, safeR:8,  portal:{x:0,z:33.5}, arrive:{x:0,z:37} },
+  arena:  { id:'arena',  name:'Kanlı Arena', safeX:0, safeZ:38, safeR:0, portal:{x:0,z:46}, arrive:{x:0,z:0}, pvp:true },
 };
 const PORTAL_USE_RANGE = 6;
+function randomArenaSpawn() {
+  const a = rand(0, Math.PI * 2), r = rand(18, 32);
+  return { x: clamp(Math.cos(a) * r, -MAP_HALF + 3, MAP_HALF - 3), z: clamp(Math.sin(a) * r, -MAP_HALF + 3, MAP_HALF - 3) };
+}
 // Kasabadaki ev ve çeşme (public/game/world.js ile aynı): oyuncular içinden geçemez.
 const OBSTACLES = [{x:-16,z:37,r:2.6},{x:17,z:41,r:2.6},{x:-14,z:47,r:2.6},{x:14,z:48,r:2.6},{x:0,z:45,r:1.9}];
 function collide(p) {
@@ -1007,45 +1012,77 @@ const WINTER_SPECIES = [
   {kind:'spider', name:'Örümcek', min:25, max:30, count:3},
   {kind:'bat', name:'Yarasa', min:30, max:35, count:3},
 ];
+const ARENA_SPECIES = [
+  {kind:'goblin', name:'Arena Akıncısı', min:28, max:34, count:3},
+  {kind:'bear', name:'Kanlı Pençe', min:34, max:40, count:3},
+  {kind:'spider', name:'Zehir Engereği', min:38, max:44, count:3},
+  {kind:'bat', name:'Gece Avcısı', min:42, max:48, count:3},
+];
 function initMob(m) {
   const local = m.local !== undefined ? m.local : m.id;
-  const speciesList = m.map === 'winter' ? WINTER_SPECIES : MAIN_SPECIES;
+  const speciesList = m.map === 'winter' ? WINTER_SPECIES : m.map === 'arena' ? ARENA_SPECIES : MAIN_SPECIES;
   const mobsPerSpecies = SLOTS_PER_SPECIES * MOBS_PER_SLOT;
   const speciesIndex = Math.floor(local / mobsPerSpecies) % speciesList.length;
   const species = speciesList[speciesIndex];
   const withinSpecies = local % mobsPerSpecies;
   const slot = Math.floor(withinSpecies / MOBS_PER_SLOT); // türün 1. veya 2. slotu
   const member = withinSpecies % MOBS_PER_SLOT;            // slot içindeki 6 mobdan biri
-  const zone = MOB_ZONES[speciesIndex * SLOTS_PER_SPECIES + slot];
+  const arenaZones = [{x:-38,z:18},{x:38,z:18},{x:-38,z:-20},{x:38,z:-20},{x:-18,z:-40},{x:18,z:-40},{x:-18,z:40},{x:18,z:40}];
+   const zone = (m.map === 'arena' ? arenaZones : MOB_ZONES)[speciesIndex * SLOTS_PER_SPECIES + slot];
   const a = (member / MOBS_PER_SLOT) * Math.PI * 2 + speciesIndex * 0.37 + slot * 0.19;
   const r = 4.2 + (member % 2) * 1.6;
   const x = zone.x + Math.cos(a) * r + rand(-0.7,0.7);
   const z = zone.z + Math.sin(a) * r + rand(-0.7,0.7);
   m.homeX = x; m.homeZ = z;
   m.kind = species.kind; m.lvl = randInt(species.min, species.max); m.name = species.name;
-  const speciesMult = ({dog:1.12,crow:1.08,worm:0.9,snake:1.12,bear:1.5,spider:1.25,bat:1.18})[m.kind] || 1;
+  const speciesMult = ({dog:1.12,crow:1.08,worm:0.9,snake:1.12,bear:1.5,spider:1.25,bat:1.18,goblin:1.25})[m.kind] || 1;
   m.maxHp = Math.round((42 + m.lvl * 34) * speciesMult); m.hp = m.maxHp;
   m.x = x; m.z = z; m.tx = x; m.tz = z;
   m.alive = true; m.nextWander = 0; m.lastAttack = 0;
 }
-const MAIN_MOB_COUNT = MAIN_SPECIES.length * SLOTS_PER_SPECIES * MOBS_PER_SLOT; // 48
-const WINTER_MOB_COUNT = WINTER_SPECIES.length * SLOTS_PER_SPECIES * MOBS_PER_SLOT; // 48
+const MAIN_MOB_COUNT = MAIN_SPECIES.length * SLOTS_PER_SPECIES * MOBS_PER_SLOT;
+const WINTER_MOB_COUNT = WINTER_SPECIES.length * SLOTS_PER_SPECIES * MOBS_PER_SLOT;
+const ARENA_MOB_COUNT = ARENA_SPECIES.length * SLOTS_PER_SPECIES * MOBS_PER_SLOT;
 for (let i = 0; i < MAIN_MOB_COUNT; i++) { const m = { id:i, map:'main', local:i }; initMob(m); mobs.push(m); }
-const boss = {
-  id: MAIN_MOB_COUNT, map:'winter', kind:'boss', name:'Kadim Muhafız', lvl:50,
-  x:-70,z:-70,tx:-70,tz:-70,angle:Math.PI,
+for (let i = 0; i < WINTER_MOB_COUNT; i++) { const m = { id:MAIN_MOB_COUNT+i, map:'winter', local:i }; initMob(m); mobs.push(m); }
+for (let i = 0; i < ARENA_MOB_COUNT; i++) { const m = { id:MAIN_MOB_COUNT+WINTER_MOB_COUNT+i, map:'arena', local:i }; initMob(m); }
+
+const ARENA_BOSSES = [
+  { name:'Kızıl Cellat', interval:10*60*1000, x:-39, z:0, lvl:55, hp:24000, atk:1.0, loot:{legend:0.10,rare:0.40,scroll:1.00,charm:0.05} },
+  { name:'Gölge İmparator', interval:20*60*1000, x:39, z:0, lvl:65, hp:42000, atk:1.25, loot:{legend:0.25,rare:0.60,scroll:1.00,charm:0.15} },
+  { name:'Zehir Ana', interval:30*60*1000, x:0, z:-39, lvl:75, hp:68000, atk:1.55, loot:{legend:0.50,rare:0.80,scroll:1.00,charm:0.30} },
+  { name:'Karanlık Hüküm', interval:60*60*1000, x:0, z:39, lvl:90, hp:115000, atk:2.0, loot:{legend:0.90,rare:0,scroll:1.00,charm:0.80} },
+  { name:'Kıyamet Hükümdarı', interval:60*60*1000, x:0, z:0, lvl:100, hp:160000, atk:2.4, loot:{legend:1.00,rare:0,scroll:1.00,charm:1.00} },
+];
+const arenaBosses = ARENA_BOSSES.map((cfg, i) => ({
+  id:MAIN_MOB_COUNT+WINTER_MOB_COUNT+ARENA_MOB_COUNT+i, map:'arena', kind:'boss',
+  name:cfg.name, bossTier:i, lvl:cfg.lvl, x:cfg.x, z:cfg.z, tx:cfg.x, tz:cfg.z,
+  angle:Math.PI, hp:0, maxHp:cfg.hp, alive:false,
+  respawnAt:Date.now()+cfg.interval, respawnMs:cfg.interval, attackMult:cfg.atk, loot:cfg.loot,
+  lastAttack:0,nextSkillAt:0,skill:null,
+}));
+mobs.push(...arenaBosses);
+const winterBoss = {
+  id:MAIN_MOB_COUNT+WINTER_MOB_COUNT+ARENA_MOB_COUNT+ARENA_BOSSES.length,
+  map:'winter', kind:'boss', name:'Kadim Muhafız', bossTier:-1, lvl:50,
+  x:-70,z:-70,tx:-70,tz:-70, angle:Math.PI,
   hp:0,maxHp:15000,alive:false,respawnAt:Date.now()+BOSS_RESPAWN_MS,
+  respawnMs:BOSS_RESPAWN_MS,attackMult:1,loot:null,
   lastAttack:0,nextSkillAt:0,skill:null,
 };
-mobs.push(boss);
-for (let i = 0; i < WINTER_MOB_COUNT; i++) { const m = { id:MAIN_MOB_COUNT+1+i, map:'winter', local:i }; initMob(m); mobs.push(m); }
+mobs.push(winterBoss);
 function initBoss(m, now) {
-  m.x = -35; m.z = -35; m.tx = -35; m.tz = -35;
-  m.hp = m.maxHp = 15000; m.lvl = 50; m.name = 'Kadim Muhafız';
+  const cfg = m.bossTier >= 0 ? ARENA_BOSSES[m.bossTier] : null;
+  if (cfg) {
+    m.x = cfg.x; m.z = cfg.z; m.tx = cfg.x; m.tz = cfg.z;
+    m.hp = m.maxHp = cfg.hp; m.lvl = cfg.lvl; m.name = cfg.name;
+  } else {
+    m.x = -35; m.z = -35; m.tx = -35; m.tz = -35;
+    m.hp = m.maxHp = 15000; m.lvl = 50; m.name = 'Kadim Muhafız';
+  }
   m.alive = true; m.lastAttack = 0; m.angle = Math.PI;
-  m.skill = null; m.nextSkillAt = now + BOSS_SKILL_COOLDOWN_MS;
-  m.respawnAt = 0;
-  for (const p of players.values()) if (p.map === 'winter') log(p, '⚠ Kadim Muhafız ortaya çıktı!');
+  m.skill = null; m.nextSkillAt = now + BOSS_SKILL_COOLDOWN_MS; m.respawnAt = 0;
+  for (const p of players.values()) if (p.map === m.map) log(p, `⚠ ${m.name} ortaya çıktı!`, '#ff7777');
 }
 
 function sendTo(p, msg) {
@@ -1094,21 +1131,32 @@ function killMob(m, killer, now) {
   m.respawnAt = now + (m.kind === 'boss' ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS);
   if (m.kind === 'boss') {
     m.skill = null;
-    for (const p of players.values()) {
-      if (p.targetId === m.id) p.targetId = null;
-      log(p, `🏆 ${killer.name}, Kadim Muhafız'ı yendi!`);
-    }
-    const exp = 1500, coins = 3000;
-    const share = partyShareList(killer, m);
-    if (share) {
-      partyReward(share, exp, coins, '🏆 Boss ödülü');
-      givePartyItem(share, makeItem(1, undefined, 2, 2));
+    m.respawnAt = now + (m.respawnMs || BOSS_RESPAWN_MS);
+    const bossName = m.name;
+    const notice = { t:'chat', ch:'notice', from:'SİSTEM', text:`🏆 ${killer.name} adlı oyuncu ${bossName} bossunu kesti!` };
+    for (const q of players.values()) if (q && !q.isBot) sendTo(q, notice);
+    for (const p of players.values()) if (p.targetId === m.id) p.targetId = null;
+    const exp = m.bossTier >= 0 ? 2500 + m.lvl * 80 : 1500;
+    const coins = m.bossTier >= 0 ? 5000 + m.lvl * 100 : 3000;
+    killer.coins += coins; gainExp(killer, exp);
+    if (m.bossTier >= 0) {
+      const loot = m.loot || {};
+      if (Math.random() < (loot.legend || 0)) {
+        const legend = makeItem(1, undefined, 3);
+        const legendTitles = ['Cellatın Mührü','Gölge İmparatorun Tacı','Zehir Ana’nın Kalbi','Karanlık Hüküm Reliki','Kıyamet Tacı'];
+        const baseType = (TYPE_NAMES[legend.type] || ['Efsanevi Eşya'])[0];
+        legend.name = `${legendTitles[m.bossTier] || 'Arena Efsanesi'} · ${baseType}`;
+        giveItem(killer, legend);
+      }
+      if (Math.random() < (loot.rare || 0)) giveItem(killer, makeItem(1, undefined, 2));
+      if (Math.random() < (loot.scroll || 0)) giveItem(killer, makeUpgradeSupply('upgradeScroll'));
+      if (Math.random() < (loot.charm || 0)) giveItem(killer, makeUpgradeSupply('protectionCharm'));
+      log(killer, `${bossName} ödülü: +${exp} EXP, +${coins} coin.`, '#ffd45c');
     } else {
-      killer.coins += coins;
-      gainExp(killer, exp);
       giveItem(killer, makeItem(1, undefined, 2, 2));
       log(killer, `Boss ödülü: +${exp} EXP, +${coins} coin ve 1 Rare eşya!`, '#ffd45c');
     }
+    persistPlayer(killer);
     return;
   }
   for (const p of players.values()) if (p.targetId === m.id) p.targetId = null;
@@ -1137,13 +1185,29 @@ function killMob(m, killer, now) {
 function killPlayer(p, now) {
   p.dead = true;
   p.respawnAt = now + PLAYER_RESPAWN_MS;
-  p.dx = 0; p.dz = 0; p.targetId = null; p.chase = false; p.charge = null; p.dest = null;
-  log(p, 'Öldün! Birazdan başlangıç noktasında doğacaksın.');
+  p.dx = 0; p.dz = 0; p.targetId = null; p.targetPlayerId = null; p.chase = false; p.charge = null; p.dest = null;
+  log(p, p.map === 'arena' ? 'Öldün! Birazdan arenada farklı bir noktada doğacaksın.' : 'Öldün! Birazdan başlangıç noktasında doğacaksın.');
 }
 
 function useSkill(p, n, now, request = {}) {
   if (!CD[n] || now < p.cd[n]) return;
   if (n === 1) {
+    if (p.map === 'arena' && p.targetPlayerId !== null) {
+      const target = players.get(p.targetPlayerId);
+      if (!target || target.dead || target.map !== 'arena' || dist(p,target) > rangeOf(p)) return log(p, 'Oyuncu hedefi menzil dışında.');
+      const manaCost = p.classType === 'archer' ? ARCHER_SKILL_MANA : p.classType === 'priest' ? PRIEST_SKILL_MANA : p.classType === 'mage' ? MAGE_SKILL_MANA : SKILL1_MANA;
+      if (p.mana < manaCost) return log(p, 'Yeterli mana yok.');
+      if (p.classType === 'archer' && p.arrows <= 0) return log(p, 'Okun kalmadı.');
+      p.mana -= manaCost; p.cd[1] = now + CD[1]; p.lastAttack = now;
+      if (p.classType === 'archer') p.arrows--;
+      const mult = p.classType === 'archer' ? 2.2 : p.classType === 'priest' ? 2.3 : p.classType === 'mage' ? 2.0 : 2.5;
+      const raw = Math.round((8 + p.lvl * 2 + randInt(0,6) + p.bonus.atk) * mult);
+      const dmg = Math.max(1, Math.round(raw * 30 / (30 + target.bonus.def)));
+      target.hp -= dmg; target.hurtAt = now;
+      hits.push({key:'p'+target.id,text:dmg+'!',kind:'crit',by:'p'+p.id});
+      if (target.hp <= 0) { log(target, `⚔ ${p.name} seni Kanlı Arena'da yendi!`, '#ff6666'); log(p, `⚔ ${target.name} oyuncusunu yendin!`, '#ffd45c'); killPlayer(target, now); }
+      sendTo(p,{t:'ammo',arrows:p.arrows}); persistPlayer(p); return;
+    }
     const m = p.targetId !== null ? mobs[p.targetId] : null;
     if (!m || !m.alive || m.map !== p.map) return log(p, 'Önce bir hedef seç.');
     const range = p.classType === 'mage' ? MAGE_RANGE : rangeOf(p);
@@ -1196,7 +1260,7 @@ function useClassSkill(p, now, request = {}) {
     const aimX = clamp(p.x + dx * scale, -MAP_HALF, MAP_HALF);
     const aimZ = clamp(p.z + dz * scale, -MAP_HALF, MAP_HALF);
     if (p.mana < MAGE_NOVA_MANA) { log(p, 'Nova için yeterli mana yok.'); return false; }
-    p.mana -= MAGE_NOVA_MANA; p.cd[4] = now + SKILL4_CD.mage; p.targetId = null; p.chase = false;
+    p.mana -= MAGE_NOVA_MANA; p.cd[4] = now + SKILL4_CD.mage; p.targetId = null; p.targetPlayerId = null; p.chase = false;
     let struck = 0;
     for (const mob of mobs) {
       if (!mob.alive || mob.map !== p.map || Math.hypot(mob.x - aimX, mob.z - aimZ) > MAGE_NOVA_RADIUS) continue;
@@ -1375,8 +1439,10 @@ function teleportPlayer(p, destId) {
   const dest = MAPS[destId];
   if (!dest || destId === p.map) return;
   if (!nearPortal(p)) return log(p, 'Teleport kapısına yaklaşmalısın.', '#ff8888');
-  p.map = destId; p.x = dest.arrive.x; p.z = dest.arrive.z;
-  p.targetId = null; p.chase = false; p.charge = null; p.dest = null; p.dashUntil = 0; p.rollUntil = 0;
+  p.map = destId;
+  const spawn = destId === 'arena' ? randomArenaSpawn() : dest.arrive;
+  p.x = spawn.x; p.z = spawn.z; p.targetPlayerId = null;
+  p.targetId = null; p.targetPlayerId = null; p.chase = false; p.charge = null; p.dest = null; p.dashUntil = 0; p.rollUntil = 0;
   log(p, `✦ ${dest.name} haritasına ışınlandın.`, '#9fdcff');
   persistPlayer(p);
 }
@@ -1409,12 +1475,13 @@ function sendAuth(ws, mode, data = {}) { if (ws.readyState === 1) ws.send(JSON.s
 function makePlayer(ws, account, character) {
   const d = character.data || {};
   const id = nextId++;
+  const arenaStart = d.map === 'arena' ? randomArenaSpawn() : null;
   const p = {
-    id, ws, accountId:account.id, characterId:character.id, isGM:GM_ACCOUNTS.has(account.username), map:(d.map === 'winter' ? 'winter' : 'main'),
+    id, ws, accountId:account.id, characterId:character.id, isGM:GM_ACCOUNTS.has(account.username), map:(['winter','arena'].includes(d.map) ? d.map : 'main'),
     name:d.name || character.name, classType:d.classType || character.classType || 'warrior', color:d.color ?? character.color ?? Math.floor(Math.random()*0xffffff),
-    x:(Number.isFinite(d.x) && Math.hypot(d.x,d.z||0)>1)?d.x: TOWN_X, z:(Number.isFinite(d.z) && Math.hypot(d.x||0,d.z)>1)?d.z: TOWN_Z, dx:0, dz:0, faceDx:0, faceDz:1, dashUntil:0, dashStart:0, dashDx:0, dashDz:1, rollUntil:0, rollStart:0, rollDx:0, rollDz:1, shiftNextRoll:false, dashReadyAt:0,
+    x:(arenaStart ? arenaStart.x : (Number.isFinite(d.x) && Math.hypot(d.x,d.z||0)>1)?d.x:TOWN_X), z:(arenaStart ? arenaStart.z : (Number.isFinite(d.z) && Math.hypot(d.x||0,d.z)>1)?d.z:TOWN_Z), dx:0, dz:0, faceDx:0, faceDz:1, dashUntil:0, dashStart:0, dashDx:0, dashDz:1, rollUntil:0, rollStart:0, rollDx:0, rollDz:1, shiftNextRoll:false, dashReadyAt:0,
     lvl:d.lvl || 1, exp:d.exp || 0, coins:d.coins || 0, maxHp:maxHpFor(d.lvl || 1), hp:d.hp ?? maxHpFor(d.lvl || 1),
-    dead:false, respawnAt:0, targetId:null, lastAttack:0,
+    dead:false, respawnAt:0, targetId:null, targetPlayerId:null, lastAttack:0,
     mana:d.mana ?? maxManaFor(d.lvl || 1), maxMana:maxManaFor(d.lvl || 1),
     pots:d.pots || {hp:5,mp:5}, arrows:d.arrows ?? 100, cd:{1:0,2:0,3:0,4:0},
     bag:Array.isArray(d.bag)?d.bag:Array(BAG_SIZE).fill(null), equip:d.equip || {}, bonus:{atk:0,def:0,hp:0,mp:0},
@@ -1695,6 +1762,13 @@ wss.on('connection', (ws) => {
         p.chase = !!mob; if (mob) p.dest = null;
       }
       else if (m.t === 'target') { const mob=mobs[m.id]; p.targetId=(mob&&mob.alive&&!p.dead&&mob.map===p.map)?mob.id:null; }
+      else if (m.t === 'targetPlayer' && !p.dead) {
+        const target = players.get(Number(m.id));
+        if (p.map !== 'arena' || !target || target.id === p.id || target.dead || target.map !== 'arena' || target.isBot) {
+          p.targetPlayerId = null; return log(p, 'Bu oyuncuya saldıramazsın.', '#ff8888');
+        }
+        p.targetPlayerId = target.id; p.targetId = null; p.chase = false; p.dest = null;
+      }
     } catch (e) { console.error('WS mesaj hatası:',e.message); }
   });
   ws.on('close', () => { if (ws.playerId) { const p=players.get(ws.playerId); if(p) { partyRemove(p); partyInvites.delete(p.id); persistPlayer(p); } players.delete(ws.playerId); } });
@@ -1712,7 +1786,7 @@ setInterval(() => {
   // Oyuncular
   for (const p of players.values()) {
     if (p.dead) {
-      if (now >= p.respawnAt) { p.dead = false; p.hp = p.maxHp; p.map = 'main'; p.x = p.isBot ? -29 : TOWN_X; p.z = p.isBot ? -12 : TOWN_Z; p.targetId = null; p.nextBotDecision = 0; }
+      if (now >= p.respawnAt) { p.dead = false; p.hp = p.maxHp; if (p.map === 'arena') { const sp = randomArenaSpawn(); p.x = sp.x; p.z = sp.z; } else { p.map = 'main'; p.x = p.isBot ? -29 : TOWN_X; p.z = p.isBot ? -12 : TOWN_Z; } p.targetId = null; p.targetPlayerId = null; p.nextBotDecision = 0; }
       continue;
     }
     p.mana = Math.min(p.maxMana, p.mana + 1.5 * dt);
@@ -1736,6 +1810,16 @@ setInterval(() => {
         else { moveDx = 0; moveDz = 0; }
       }
     }
+    if (p.map === 'arena' && p.targetPlayerId !== null && !p.dx && !p.dz && !p.dest) {
+      const enemy = players.get(p.targetPlayerId);
+      if (enemy && !enemy.dead && enemy.map === 'arena') {
+        const d = dist(p, enemy);
+        if (d > rangeOf(p) * 0.88) {
+          p.faceDx = (enemy.x - p.x) / (d || 1); p.faceDz = (enemy.z - p.z) / (d || 1);
+          moveDx = p.faceDx; moveDz = p.faceDz; moveSpeed = Math.min(SPEED, Math.max(0, (d - rangeOf(p) * 0.82) / dt));
+        }
+      }
+    }
     if (now < p.dashUntil) {
       const progress = Math.max(0, Math.min(1, (now-p.dashStart)/(p.dashDur || DASH_DURATION_MS)));
       moveDx = p.dashDx; moveDz = p.dashDz;
@@ -1757,6 +1841,22 @@ setInterval(() => {
     p.z = clamp(p.z + moveDz * moveSpeed * dt, -MAP_HALF, MAP_HALF);
     collide(p);
 
+    // Kanlı Arena: seçilen oyuncuya otomatik PvP saldırısı.
+    if (p.map === 'arena' && p.targetPlayerId !== null) {
+      const target = players.get(p.targetPlayerId);
+      if (!target || target.dead || target.map !== 'arena' || target.id === p.id) p.targetPlayerId = null;
+      else if (dist(p, target) <= rangeOf(p) && now - p.lastAttack >= ATTACK_CD) {
+        p.lastAttack = now;
+        if (p.classType === 'archer' && p.arrows <= 0) { log(p, 'Okun kalmadı.'); p.targetPlayerId = null; }
+        else {
+          if (p.classType === 'archer') p.arrows--;
+          const dmg = Math.max(1, Math.round((8 + p.lvl * 2 + randInt(0,6) + p.bonus.atk) * 30 / (30 + target.bonus.def)));
+          target.hp -= dmg; target.hurtAt = now;
+          hits.push({ key:'p'+target.id, text:String(dmg), kind:'hit', by:'p'+p.id });
+          if (target.hp <= 0) { log(target, `⚔ ${p.name} seni Kanlı Arena'da yendi!`, '#ff6666'); log(p, `⚔ ${target.name} oyuncusunu yendin!`, '#ffd45c'); killPlayer(target, now); }
+        }
+      }
+    }
     // Otomatik saldırı (KO'daki gibi hedef seç, menzildeysen vurur)
     if (p.targetId !== null) {
       const m = mobs[p.targetId];
@@ -1801,10 +1901,10 @@ setInterval(() => {
             const a = Math.atan2(p.x - m.x, p.z - m.z);
             const diff = Math.atan2(Math.sin(a - m.skill.angle), Math.cos(a - m.skill.angle));
             if (d >= BOSS_SKILL_INNER_RANGE && d <= BOSS_SKILL_RANGE && Math.abs(diff) <= BOSS_SKILL_HALF_ANGLE) {
-              const dmg = Math.max(25, Math.round(p.maxHp * 0.55 - p.bonus.def * 0.35));
+              const dmg = Math.max(25, Math.round(p.maxHp * Math.min(0.90, 0.55 * (m.attackMult || 1)) - p.bonus.def * 0.35));
               p.hp -= dmg;
               hits.push({ key: 'p' + p.id, text: String(dmg), kind: 'hit', by: 'm' + m.id });
-              log(p, `Kadim Muhafız'ın Hilal Darbesi ${dmg} hasar verdi!`, '#ff5555');
+              log(p, `${m.name} Hilal Darbesi ${dmg} hasar verdi!`, '#ff5555');
               if (p.hp <= 0) killPlayer(p, now);
             }
           }
@@ -1821,7 +1921,7 @@ setInterval(() => {
             const fireAt = now + BOSS_SKILL_WINDUP_MS;
             m.skill = { angle: m.angle, startAt: now, fireAt, endAt: fireAt + 650, resolved: false };
             m.nextSkillAt = now + BOSS_SKILL_COOLDOWN_MS;
-            for (const p of players.values()) if (!p.dead && dist(p, m) <= 16) log(p, '🔴 Kadim Muhafız Hilal Darbesi hazırlıyor! Kırmızı alandan çık!', '#ff5555');
+            for (const p of players.values()) if (!p.dead && p.map === m.map && dist(p, m) <= 16) log(p, `🔴 ${m.name} özel saldırı hazırlıyor! Kırmızı alandan çık!`, '#ff5555');
           }
           if (!m.skill && best > 3.0) {
             let nx = m.x + (target.x - m.x) / best * 2.5 * dt;
@@ -1830,7 +1930,7 @@ setInterval(() => {
             m.x = nx; m.z = nz;
           } else if (!m.skill && best <= 3.0 && now - m.lastAttack >= 1700) {
             m.lastAttack = now;
-            const dmg = Math.max(1, Math.round((25 + target.lvl * 1.4) * 30 / (30 + target.bonus.def)));
+            const dmg = Math.max(1, Math.round((25 + target.lvl * 1.4) * (m.attackMult || 1) * 30 / (30 + target.bonus.def)));
             target.hp -= dmg;
             hits.push({ key: 'p' + target.id, text: String(dmg), kind: 'hit', by: 'm' + m.id });
             if (target.hp <= 0) killPlayer(target, now);
@@ -1910,7 +2010,7 @@ setInterval(() => {
     t: 'state', map: mapId,
     players: [...players.values()].filter((p) => p.map === mapId).map((p) => ({
       id: p.id, x: p.x, z: p.z, color: p.color, name: p.name, classType:p.classType, isBot:!!p.isBot, gm:!!p.isGM, lead:(() => { const pt = p.partyId ? parties.get(p.partyId) : null; return !!(pt && pt.leaderId === p.id && pt.members.length > 1); })(), party: p.partyId || 0, arrows:p.arrows, dash: now < p.dashUntil || !!p.charge, back: now < (p.backUntil || 0), chg: !!p.charge, air: p.charge ? 1.2 : (now < (p.backUntil || 0) ? 0.8 : 0), rollProgress: 0, safe: inSafe(p.map, p.x, p.z),
-      hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, lvl: p.lvl,
+      hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, lvl: p.lvl, targetPlayerId:p.targetPlayerId || null,
       exp: p.exp, expNeed: expNeedFor(p.lvl), coins: p.coins,
       mana: Math.floor(p.mana), maxMana: p.maxMana, pots: p.pots,
       cd: [1, 2, 3, 4].map((n) => Math.max(0, (p.cd[n] || 0) - now)),
@@ -1922,9 +2022,9 @@ setInterval(() => {
     })),
     mobs: mobs.filter((m) => m.map === mapId).map((m) => ({
       id: m.id, kind: m.kind, x: m.x, z: m.z, hp: Math.max(0, Math.round(m.hp)),
-      maxHp: m.maxHp, lvl: m.lvl, name: m.name, alive: m.alive, angle: m.angle || 0,
+      maxHp: m.maxHp, lvl: m.lvl, name: m.name, alive: m.alive, angle: m.angle || 0, bossTier:m.bossTier ?? -1, respawnAt:m.respawnAt || 0,
     })),
-    bossSkill: mapId === boss.map && boss.alive && boss.skill ? { x: boss.x, z: boss.z, angle: boss.skill.angle, startAt: boss.skill.startAt, fireAt: boss.skill.fireAt, endAt: boss.skill.endAt } : null,
+    bossSkill: (mobs.find(b => b.map === mapId && b.kind === 'boss' && b.alive && b.skill) || null)?.skill ? (() => { const b = mobs.find(x => x.map === mapId && x.kind === 'boss' && x.alive && x.skill); return { x:b.x,z:b.z,angle:b.skill.angle,startAt:b.skill.startAt,fireAt:b.skill.fireAt,endAt:b.skill.endAt }; })() : null,
     hits: hits.filter((h) => hitMap(h) === mapId),
   });
   const stateMsgs = {};
