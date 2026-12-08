@@ -196,7 +196,7 @@ function eskiArayuz(list) {
 <div id="authScreen"><div class="auth-card" id="authCard"><h2>WebKO</h2><div>Hesabına giriş yap veya yeni hesap oluştur.</div><div id="authForm"><label>Kullanıcı adı</label><input id="authUser" autocomplete="username" maxlength="18"><label>Şifre</label><input id="authPass" type="password" autocomplete="current-password"><div><button id="loginBtn">Giriş Yap</button><button id="registerBtn" class="secondary">Kayıt Ol</button></div></div><div id="authMsg"></div></div></div>
 <button id="fpsToggle" type="button" title="FPS göstergesini aç/kapat" aria-label="FPS göstergesini aç/kapat">◉</button><div id="fpsMeter">FPS: --</div>
 <div id="targetBox" class="panel"></div>
-<div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button><button id="playerPartyBtn" type="button" title="Party'ye davet et" style="display:none">🤝 Party'ye Davet</button></div>
+<div id="playerTargetBox"><div id="playerTargetName"></div><div class="pt-sub" id="playerTargetInfo"></div><button id="playerAttackBtn" type="button" title="Kanlı Arena’da saldır" style="display:none">⚔️ Saldır</button><button id="playerInspectBtn" type="button" title="Envanterini gör">👁 Envanteri Gör</button><button id="playerPartyBtn" type="button" title="Party'ye davet et" style="display:none">🤝 Party'ye Davet</button></div>
 <div id="partyPanel"></div>
 <div id="partyInvitePopup"><div id="partyInviteText"></div><button id="partyYes" type="button">Kabul Et</button><button id="partyNo" type="button">Reddet</button></div>
 <div id="dead" class="panel">ÖLDÜN</div>
@@ -555,8 +555,8 @@ function buildPortal(parent, x, z, color, label) {
   return hit;
 }
 // Konumlar sunucudaki MAPS tanımıyla aynı olmalı.
-const mainPortalHit = buildPortal(mainWorld, 7, 34, 0x6fd3ff, 'TELEPORT');
-const winterPortalHit = buildPortal(winterWorld, 0, 33.5, 0xa6ff9a, 'TELEPORT');
+const mainPortalHit = buildPortal(mainWorld, 7, 34, 0x6fd3ff, 'DIRIL');
+const winterPortalHit = buildPortal(winterWorld, 0, 33.5, 0xa6ff9a, 'BUZUL');
 
 const lampTex = (() => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -577,16 +577,54 @@ function addLamps(parent, radius) {
 }
 addLamps(mainWorld, 10.4); addLamps(winterWorld, 8.4);
 
+// ---------- 3. Harita: Kanlı Arena ----------
+const arenaWorld = new THREE.Group(); arenaWorld.visible = false; scene.add(arenaWorld);
+const arenaGround = new THREE.Mesh(new THREE.PlaneGeometry(110,110), new THREE.MeshLambertMaterial({color:0x302b32}));
+arenaGround.rotation.x=-Math.PI/2; arenaGround.position.y=-0.13; arenaWorld.add(arenaGround);
+const arenaBase = new THREE.Mesh(new THREE.CircleGeometry(15,80), new THREE.MeshLambertMaterial({color:0x51434a}));
+arenaBase.rotation.x=-Math.PI/2; arenaBase.position.set(0,0.015,0); arenaWorld.add(arenaBase);
+for (const [r,col,op] of [[15.2,0xd7a05b,.75],[13.8,0x9c4148,.65],[10.5,0x6b343b,.45]]) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r,.16,8,96), new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op}));
+  ring.rotation.x=Math.PI/2; ring.position.y=.08; arenaWorld.add(ring);
+}
+const arenaPillarMat = new THREE.MeshLambertMaterial({color:0x51434a});
+const arenaGlowMat = new THREE.MeshBasicMaterial({color:0xff5a45,transparent:true,opacity:.7});
+for (const [x,z] of [[-18,-18],[18,-18],[-18,18],[18,18]]) {
+  const pillar = new THREE.Group(); pillar.position.set(x,0,z); arenaWorld.add(pillar);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.65,.9,4.2,8),arenaPillarMat); shaft.position.y=2.1; pillar.add(shaft);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.35,8),arenaPillarMat); cap.position.y=4.25; pillar.add(cap);
+  const glow = new THREE.Mesh(new THREE.TorusGeometry(.9,.08,8,24),arenaGlowMat); glow.position.y=4.5; pillar.add(glow);
+}
+// Dış çevrede kayalıklar ve kurumuş ağaçlar; orta arena görüşü açık bırakılır.
+const arenaRockMat = new THREE.MeshLambertMaterial({color:0x62535a});
+for (let i=0;i<42;i++) {
+  const a=i/42*Math.PI*2, r=34+(i%4)*3.2, x=Math.cos(a)*r, z=Math.sin(a)*r;
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.8+(i%3)*.35,0),arenaRockMat);
+  rock.position.set(x,.45+(i%2)*.15,z); rock.rotation.set(i*.17,i*.31,i*.11); arenaWorld.add(rock);
+}
+const bossShrineMat = new THREE.MeshLambertMaterial({color:0x6b3035});
+for (const [x,z] of [[-39,0],[39,0],[0,-39],[0,39]]) {
+  const plinth=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.8,.8,8),bossShrineMat);
+  plinth.position.set(x,.35,z); arenaWorld.add(plinth);
+  const rune=new THREE.Mesh(new THREE.TorusGeometry(2.7,.12,8,40),arenaGlowMat);
+  rune.rotation.x=Math.PI/2; rune.position.set(x,.82,z); arenaWorld.add(rune);
+}
+const centralBossMark = new THREE.Mesh(new THREE.CircleGeometry(5.5,8),new THREE.MeshBasicMaterial({color:0x8f252d,transparent:true,opacity:.22,side:THREE.DoubleSide}));
+centralBossMark.rotation.x=-Math.PI/2; centralBossMark.position.y=.06; arenaWorld.add(centralBossMark);
+const arenaPortalHit = buildPortal(arenaWorld,0,46,0xff654f,'KANLI ARENA');
+const arenaLight = new THREE.PointLight(0xff664d,.8,65); arenaLight.position.set(0,12,0); arenaWorld.add(arenaLight);
+
+
 function setWorld(id) {
   currentMap = id;
-  const w = id === 'winter';
-  mainWorld.visible = !w; winterWorld.visible = w;
-  scene.background.setHex(w ? 0x565578 : 0x3b2c4c);
+  const w = id === 'winter', a = id === 'arena';
+  mainWorld.visible = !w && !a; winterWorld.visible = w; arenaWorld.visible = a;
+  scene.background.setHex(a ? 0x211b22 : w ? 0x565578 : 0x3b2c4c);
   scene.fog.color.copy(scene.background);
-  ambientLight.color.setHex(w ? 0xb4c2f0 : 0xa99ad8); ambientLight.intensity = w ? 0.74 : 0.76;
-  sun.color.setHex(w ? 0xffcdb0 : 0xffb985); sun.intensity = w ? 0.6 : 0.78;
+  ambientLight.color.setHex(a ? 0xe0a0a0 : w ? 0xb4c2f0 : 0xa99ad8); ambientLight.intensity = a ? 0.68 : w ? 0.74 : 0.76;
+  sun.color.setHex(a ? 0xff9b72 : w ? 0xffcdb0 : 0xffb985); sun.intensity = a ? 0.52 : w ? 0.6 : 0.78;
   closePortalPanel();
-  showMapBanner(w ? '❄ 2. HARİTA · KIŞ TOPRAKLARI' : '⚔ 1. HARİTA · BAŞLANGIÇ BÖLGESİ');
+  showMapBanner(a ? '⚔ 3. HARİTA · KANLI ARENA' : w ? '❄ 2. HARİTA · BUZUL' : '⚔ 1. HARİTA · DİRİL');
 }
 let bannerTimer = null;
 function showMapBanner(text) {
@@ -1086,7 +1124,7 @@ function mobColor(kind, lvl) {
 
 // ---------- Varlıklar (oyuncular + mob'lar) ----------
 const ents = new Map();   // 'p1' / 'm3' -> {...}
-const mobBodies = [];
+const mobBodies = [], playerBodies = [];
 let lastMobs = [], lastPlayers = [], selectedPlayerId = null;
 let myId = null, myState = null;
 
@@ -1512,7 +1550,7 @@ const shadowGeos = { mob: new THREE.CircleGeometry(0.55, 16), player: new THREE.
 // Oyundan çıkan varlığın GPU kaynaklarını bırakır (aksi halde her harita geçişinde bellek şişiyordu).
 function removeEnt(key, e) {
   scene.remove(e.group); ents.delete(key);
-  if (e.hitBox) { const i = mobBodies.indexOf(e.hitBox); if (i >= 0) mobBodies.splice(i, 1); }
+  if (e.hitBox) { let i = mobBodies.indexOf(e.hitBox); if (i >= 0) mobBodies.splice(i, 1); i = playerBodies.indexOf(e.hitBox); if (i >= 0) playerBodies.splice(i, 1); }
   e.model.traverse((o) => {
     if (!o.geometry || o.isSprite) return;
     if (!e.parts.creature) o.geometry.dispose();   // yaratık geometrileri türler arası ortaktır
@@ -1538,6 +1576,9 @@ function createEnt(key, d, isMob) {
     const hit = new THREE.Mesh(new THREE.BoxGeometry(bossBody ? 3 : 1.6, bossBody ? 4 : 1.9, bossBody ? 3 : 1.6), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = bossBody ? 1.7 : 0.9; hit.userData.mobId = d.id;
     group.add(hit); mobBodies.push(hit); hitBox = hit;
+  } else {
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,2,8), new THREE.MeshBasicMaterial({visible:false}));
+    hit.position.y=1; hit.userData.playerId=d.id; group.add(hit); playerBodies.push(hit); hitBox=hit;
   }
   const bar = makeBar();
   bar.group.position.y = isMob ? (d.kind === 'boss' ? 4.0 : 2.0) : 3.0;
@@ -2665,7 +2706,9 @@ function showPlayerTarget(player) {
   const inMyParty = partyState.members.some(x => x.id === player.id);
   const iAmLeaderOrSolo = !partyState.members.length || partyState.leader === myId;
   $('playerTargetInfo').textContent += inMyParty ? ' · 👥 Party' : (player.party ? ' · Partide' : '');
+  if (currentMap === 'arena') $('playerTargetInfo').textContent += ' · ⚔ PvP';
   $('playerPartyBtn').style.display = (!player.isBot && !player.party && iAmLeaderOrSolo && partyState.members.length < 8) ? '' : 'none';
+  $('playerAttackBtn').style.display = currentMap === 'arena' ? '' : 'none';
   $('playerTargetBox').style.display = 'block';
   $('targetBox').style.display = 'none';
 }
@@ -2693,7 +2736,7 @@ function renderPlayerInspect(player) {
   if (!inspectOpen) return;
   inspectData = player;
   $('inspectName').textContent = player.name || 'Oyuncu';
-  $('inspectMeta').innerHTML = `${classLabel(player.classType)} · Lv ${player.lvl} · ${player.map === 'winter' ? 'Kış Toprakları' : 'Başlangıç Bölgesi'}<br>❤️ ${player.hp}/${player.maxHp} · 💧 ${player.mana}/${player.maxMana} · 💰 ${Number(player.coins)||0}`;
+  $('inspectMeta').innerHTML = `${classLabel(player.classType)} · Lv ${player.lvl} · ${player.map === 'arena' ? 'Kanlı Arena' : player.map === 'winter' ? 'Buzul' : 'Diril'}<br>❤️ ${player.hp}/${player.maxHp} · 💧 ${player.mana}/${player.maxMana} · 💰 ${Number(player.coins)||0}`;
   for (const k of Object.keys(inspEqEls)) paintSlot(inspEqEls[k], player.equip?.[k], SLOT_LABEL[k]);
   inspBagEls.forEach((el, i) => paintSlot(el, player.bag?.[i], ''));
   const b = player.bonus || { atk: 0, def: 0, hp: 0, mp: 0 };
@@ -2713,6 +2756,7 @@ function closeInspect() {
   tip.style.display = 'none';
   $('inspectOverlay').style.display = 'none';
 }
+$('playerAttackBtn').addEventListener('click', () => { if (selectedPlayerId !== null && currentMap === 'arena' && ws.readyState === 1) ws.send(JSON.stringify({t:'targetPlayer',id:selectedPlayerId})); });
 $('playerInspectBtn').addEventListener('click', () => {
   inspectOpen = true;
   requestInspect();
@@ -2983,12 +3027,18 @@ ws.onmessage = (ev) => {
       const gap = myState ? mb.lvl - myState.lvl : 0;
       const nameColor = isBoss ? '#ff6a5a' : gap >= 8 ? '#ff7b6b' : gap >= 3 ? '#ffb454' : gap <= -6 ? '#a9a6b4' : '#f4ecd6';
       const top = e.parts.creature ? e.parts.creature.height * e.model.scale.y : 1.7;
-      setLabel(e, isBoss ? 'KADİM MUHAFIZ' : `${mb.name} · ${mb.lvl}`, top + 0.75, nameColor);
+      setLabel(e, isBoss ? mb.name : `${mb.name} · ${mb.lvl}`, top + 0.75, nameColor);
       e.bar.group.position.y = top + 0.25;
       e.bar.group.visible = mb.alive;
       e.bar.set(mb.hp / mb.maxHp);
       if (!e.alive && mb.alive) { e.group.position.set(mb.x, 0, mb.z); e.px = mb.x; e.pz = mb.z; }   // yeniden doğunca ışınlan
       e.alive = mb.alive;
+      if (isBoss && e.bossTier !== mb.bossTier) {
+        e.bossTier = mb.bossTier;
+        const bossColors = [0xa52d36,0x493b70,0x4d8b50,0xb45a2a,0x241d2c];
+        if (e.parts.skinMat) e.parts.skinMat.color.setHex(bossColors[mb.bossTier] || 0x8e2020);
+        e.model.scale.setScalar(1.05 + Math.max(0,mb.bossTier || 0) * 0.10);
+      }
       if (e.lvl !== mb.lvl || e.kind !== mb.kind) {
         e.lvl = mb.lvl; e.kind = mb.kind;
         if (e.parts.creature) e.model.scale.setScalar(isBoss ? 1.1 : 0.92 + (mb.lvl % 6) * 0.035);
@@ -3012,7 +3062,7 @@ function showPortalPanel(m) {
   const list = $('portalList'); list.innerHTML = '';
   for (const d of m.destinations) {
     const el = document.createElement('div'); el.className = 'portal-dest';
-    el.textContent = (d.id === 'winter' ? '❄ ' : '🏝 ') + d.name;
+    el.textContent = (d.id === 'winter' ? '❄ ' : d.id === 'arena' ? '⚔ ' : '🏝 ') + d.name;
     const sm = document.createElement('small'); sm.textContent = 'Işınlanmak için çift tıkla'; el.appendChild(sm);
     el.addEventListener('click', () => { list.querySelectorAll('.portal-dest').forEach((x) => x.classList.remove('sel')); el.classList.add('sel'); });
     el.addEventListener('dblclick', () => { ws.send(JSON.stringify({ t: 'teleport', map: d.id })); closePortalPanel(); });
@@ -3149,10 +3199,25 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const raycaster = new THREE.Raycaster();
+renderer.domElement.addEventListener('click', (event) => {
+  if (mageNovaAiming || currentMap !== 'arena' || event.button !== 0) return;
+  const mouse = new THREE.Vector2((event.clientX/innerWidth)*2-1, -(event.clientY/innerHeight)*2+1);
+  raycaster.setFromCamera(mouse,camera);
+  const hit = raycaster.intersectObjects(playerBodies,false)[0];
+  if (!hit || !myState) return;
+  const id = Number(hit.object.userData.playerId);
+  if (!id || id === myId) return;
+  const target = lastPlayers.find(p=>p.id===id);
+  if (!target || target.dead) return;
+  showPlayerTarget(target);
+  if (ws.readyState===1) ws.send(JSON.stringify({t:'targetPlayer',id}));
+});
+
 function getGroundAim(clientX, clientY) {
   const mouse = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(mouse, camera);
-  const hit = raycaster.intersectObject(ground, false)[0];
+  const aimGround = currentMap === 'arena' ? arenaGround : currentMap === 'winter' ? snowGround : ground;
+  const hit = raycaster.intersectObject(aimGround, false)[0];
   if (!hit || !myState) return null;
   const px = Number(myState.x), pz = Number(myState.z);
   const dx = hit.point.x-px, dz = hit.point.z-pz, d = Math.hypot(dx,dz);
@@ -3176,7 +3241,12 @@ const mmX = (x) => (x + MM_HALF) * MM_S, mmY = (z) => (z + MM_HALF) * MM_S;
 function mmBuildBg(mapId) {
   const c = document.createElement('canvas'); c.width = c.height = MM_SIZE;
   const g = c.getContext('2d');
-  if (mapId === 'winter') {
+  if (mapId === 'arena') {
+    g.fillStyle = '#30262d'; g.fillRect(0,0,MM_SIZE,MM_SIZE);
+    g.beginPath(); g.arc(mmX(0),mmY(0),15*MM_S,0,Math.PI*2); g.fillStyle='#64505a'; g.fill();
+    g.lineWidth=2; g.strokeStyle='#d7a05b'; g.stroke();
+    for (const [x,z] of [[-39,0],[39,0],[0,-39],[0,39],[0,0]]) { g.beginPath(); g.arc(mmX(x),mmY(z),3.2*MM_S,0,Math.PI*2); g.fillStyle='#8f252d'; g.fill(); }
+  } else if (mapId === 'winter') {
     g.fillStyle = '#8f93b8'; g.fillRect(0, 0, MM_SIZE, MM_SIZE);
     g.fillStyle = '#9fc8dc';
     for (const [ix, iz, ir] of [[-14,12,4.2],[18,6,3.4],[-6,-34,4.8],[40,-30,3.6]]) { g.beginPath(); g.arc(mmX(ix), mmY(iz), ir * MM_S, 0, Math.PI * 2); g.fill(); }
@@ -3190,10 +3260,10 @@ function mmBuildBg(mapId) {
     g.closePath(); g.fillStyle = '#46603f'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#c9bb8a'; g.stroke();
   }
   // güvenli bölge + teleport kapısı
-  const safe = mapId === 'winter' ? { x: 0, z: 38, r: 8 } : { x: 0, z: 38, r: 10 };
-  const portal = mapId === 'winter' ? { x: 0, z: 33.5 } : { x: 7, z: 34 };
-  g.beginPath(); g.arc(mmX(safe.x), mmY(safe.z), safe.r * MM_S, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(85,214,162,.30)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#55e0b0'; g.stroke();
+  const safe = mapId === 'arena' ? {x:0,z:38,r:0} : mapId === 'winter' ? { x: 0, z: 38, r: 8 } : { x: 0, z: 38, r: 10 };
+  const portal = mapId === 'arena' ? {x:0,z:46} : mapId === 'winter' ? { x: 0, z: 33.5 } : { x: 7, z: 34 };
+  if (safe.r > 0) { g.beginPath(); g.arc(mmX(safe.x), mmY(safe.z), safe.r * MM_S, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(85,214,162,.30)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#55e0b0'; g.stroke(); }
   g.beginPath(); g.arc(mmX(portal.x), mmY(portal.z), 3.2, 0, Math.PI * 2);
   g.fillStyle = '#6fd3ff'; g.fill(); g.lineWidth = 1; g.strokeStyle = '#fff'; g.stroke();
   return c;
@@ -3229,7 +3299,7 @@ function updateMinimap(now) {
   g.fillStyle = '#ffd84a'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#2a2000'; g.stroke();
   g.restore();
   g.fillStyle = '#fff'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center'; g.fillText('K', MM_SIZE / 2, 11);
-  $('minimapTitle').textContent = (map === 'winter' ? 'Kış' : 'Başlangıç') + ` ·${Math.round(mp.x)}, ${Math.round(mp.z)}`;
+  $('minimapTitle').textContent = (map === 'arena' ? 'Arena' : map === 'winter' ? 'Buzul' : 'Diril') + ` ·${Math.round(mp.x)}, ${Math.round(mp.z)}`;
 }
 
 // ---------- Sohbet ----------
